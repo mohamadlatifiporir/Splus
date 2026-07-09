@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes" />
+    <title>Srushplusir — مستندات رسمی</title>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;700;900&display=swap" rel="stylesheet" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-page: #f1f5f9;
+            --bg-card: #ffffff;
+            --bg-code: #0f172a;
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            --text-code: #e2e8f0;
+            --border: #e2e8f0;
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            --gradient-start: #1e40af;
+            --gradient-end: #4f46e5;
+            --tag-bg: #e0e7ff;
+            --tag-color: #1e3a8a;
+            --btn-bg: #f1f5f9;
+            --btn-color: #0f172a;
+            --radius: 14px;
+            --radius-sm: 8px;
+            --transition: 0.2s ease;
+        }
+
+        [data-theme="dark"] {
+            --bg-page: #0f172a;
+            --bg-card: #1e293b;
+            --bg-code: #020617;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-code: #7dd3fc;
+            --border: #334155;
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+            --gradient-start: #3b82f6;
+            --gradient-end: #8b5cf6;
+            --tag-bg: #1e293b;
+            --tag-color: #93c5fd;
+            --btn-bg: #334155;
+            --btn-color: #f1f5f9;
+        }
+
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            background: var(--bg-page);
+            color: var(--text-primary);
+            transition: background var(--transition), color var(--transition);
+            line-height: 1.7;
+            padding: 0 12px;
+            font-size: 16px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 16px 0 40px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0 14px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .brand h1 {
+            font-weight: 900;
+            font-size: 1.8rem;
+            letter-spacing: -0.3px;
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.2;
+        }
+
+        .brand .sub {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .theme-toggle {
+            background: var(--btn-bg);
+            color: var(--btn-color);
+            border: 1px solid var(--border);
+            padding: 6px 16px;
+            border-radius: 30px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all var(--transition);
+            font-family: inherit;
+            font-weight: 500;
+            flex-shrink: 0;
+        }
+
+        .theme-toggle:hover {
+            opacity: 0.8;
+            transform: scale(0.96);
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--tag-bg);
+            color: var(--tag-color);
+            padding: 2px 12px;
+            border-radius: 30px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            margin: 2px 4px 2px 0;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 18px 16px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            transition: transform 0.15s, box-shadow 0.15s;
+            margin-bottom: 16px;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin: 12px 0;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 10px;
+            margin: 12px 0;
+        }
+
+        .feature-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--border);
+            font-weight: 400;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .feature-item .label {
+            font-weight: 700;
+            color: var(--gradient-start);
+            min-width: 50px;
+            font-size: 0.85rem;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 900;
+            margin: 32px 0 12px;
+            position: relative;
+            display: inline-block;
+            line-height: 1.3;
+        }
+
+        .section-title::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            right: 0;
+            width: 40%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--gradient-start), var(--gradient-end));
+            border-radius: 3px;
+        }
+
+        h3 {
+            font-size: 1.15rem;
+            margin: 18px 0 8px;
+        }
+
+        h4 {
+            font-size: 1rem;
+            margin: 16px 0 6px;
+            color: var(--text-secondary);
+        }
+
+        p {
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+        }
+
+        .code-wrapper {
+            position: relative;
+            margin: 10px 0;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .code-wrapper pre {
+            background: var(--bg-code);
+            padding: 12px 14px;
+            margin: 0;
+            overflow-x: auto;
+            direction: ltr;
+            text-align: left;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .code-wrapper code {
+            font-family: 'Courier New', monospace;
+            color: var(--text-code);
+            font-size: 0.8rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+            display: block;
+            line-height: 1.5;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            background: var(--btn-bg);
+            color: var(--btn-color);
+            border: none;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 0.65rem;
+            font-family: inherit;
+            cursor: pointer;
+            opacity: 0.5;
+            transition: opacity var(--transition);
+            z-index: 2;
+        }
+
+        .copy-btn:hover {
+            opacity: 1;
+        }
+
+        .inline-code {
+            background: var(--tag-bg);
+            color: var(--tag-color);
+            padding: 0 4px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.8rem;
+        }
+
+        .method-list {
+            list-style: none;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 10px;
+            margin: 6px 0 12px;
+        }
+
+        .method-list li {
+            background: var(--tag-bg);
+            color: var(--tag-color);
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 12px 0;
+            font-size: 0.85rem;
+            display: block;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        th,
+        td {
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--border);
+            text-align: right;
+            min-width: 80px;
+        }
+
+        th {
+            background: var(--bg-card);
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        tr:hover {
+            background: var(--bg-card);
+        }
+
+        .note {
+            background: var(--bg-card);
+            border-right: 3px solid var(--gradient-start);
+            padding: 10px 14px;
+            border-radius: var(--radius-sm);
+            margin: 12px 0;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+        }
+
+        footer .links {
+            margin-top: 6px;
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        footer .links a {
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        footer .links a:hover {
+            text-decoration: underline;
+        }
+
+        /* RESPONSIVE — موبایل اول */
+        @media (max-width: 640px) {
+            body {
+                padding: 0 8px;
+                font-size: 15px;
+            }
+            .container {
+                padding: 12px 0 30px;
+            }
+            .header {
+                flex-direction: column;
+                align-items: stretch;
+                text-align: center;
+                gap: 8px;
+                padding: 12px 0 10px;
+            }
+            .brand h1 {
+                font-size: 1.6rem;
+            }
+            .theme-toggle {
+                align-self: center;
+                padding: 6px 14px;
+                font-size: 0.8rem;
+            }
+            .card {
+                padding: 14px 12px;
+                margin-bottom: 12px;
+            }
+            .section-title {
+                font-size: 1.3rem;
+                margin: 24px 0 10px;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            h4 {
+                font-size: 0.95rem;
+            }
+            .grid-2,
+            .grid-3 {
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+            }
+            .feature-item {
+                font-size: 0.85rem;
+                padding: 4px 0;
+            }
+            .feature-item .label {
+                min-width: 40px;
+                font-size: 0.8rem;
+            }
+            .code-wrapper pre {
+                padding: 10px 10px;
+                font-size: 0.75rem;
+            }
+            .code-wrapper code {
+                font-size: 0.75rem;
+            }
+            .copy-btn {
+                top: 4px;
+                left: 4px;
+                padding: 2px 8px;
+                font-size: 0.6rem;
+            }
+            .method-list li {
+                font-size: 0.75rem;
+                padding: 2px 10px;
+            }
+            table {
+                font-size: 0.75rem;
+            }
+            th,
+            td {
+                padding: 6px 8px;
+                min-width: 60px;
+            }
+            .note {
+                font-size: 0.85rem;
+                padding: 8px 12px;
+            }
+            footer {
+                font-size: 0.75rem;
+                margin-top: 30px;
+                padding-top: 16px;
+            }
+            footer .links a {
+                font-size: 0.8rem;
+            }
+        }
+
+        @media (max-width: 420px) {
+            .grid-2,
+            .grid-3 {
+                grid-template-columns: 1fr;
+            }
+            .brand h1 {
+                font-size: 1.4rem;
+            }
+            .card {
+                padding: 12px 10px;
+            }
+            .code-wrapper pre {
+                padding: 8px 8px;
+                font-size: 0.7rem;
+            }
+            .code-wrapper code {
+                font-size: 0.7rem;
+            }
+            .section-title {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="brand">
+                <h1>Srushplusir</h1>
+                <div class="sub">کتابخانه پایتونی برای سروش پلاس &bull; نسخه 1.0.0</div>
+            </div>
+            <button class="theme-toggle" id="themeToggle">
+                <span id="themeIcon">🌙</span>
+                <span id="themeLabel">تم تاریک</span>
+            </button>
+        </header>
+
+        <section>
+            <div class="card" style="border:none;box-shadow:none;background:transparent;padding:0;">
+                <h2 class="section-title">معرفی</h2>
+                <p>کتابخانه <strong>Srushplusir</strong> یک کتابخانه ناهمگام (Async) برای ارتباط با پیام‌رسان سروش پلاس است. این کتابخانه امکاناتی مانند ارسال پیام، فایل، تصویر، ویدئو، دکمه‌های شیشه‌ای، مدیریت رویدادها، کار با گروه‌ها و کانال‌ها و مدیریت نشست را فراهم می‌کند. تمام متدها به صورت <span class="inline-code">async/await</span> طراحی شده‌اند.</p>
+                <p style="margin-top:6px;">
+                    <span class="badge">Async</span>
+                    <span class="badge">Python 3.7+</span>
+                    <span class="badge">MIT</span>
+                </p>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">نصب</h2>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>pip install srushplusir</code></pre>
+            </div>
+            <p style="color:var(--text-secondary);">نصب از روی فایل محلی:</p>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>pip install /path/to/Srushplusir/</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">شروع سریع</h2>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir import SoroushClient
+import asyncio
+
+async def main():
+    client = SoroushClient(session="my_session")
+    await client.start(phone="989123456789")
+    await client.send_message("me", "سلام دنیا")
+    await client.disconnect()
+
+asyncio.run(main())</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">امکانات</h2>
+            <div class="grid-2">
+                <div class="card"><h3>ارسال پیام</h3><p>متن ساده، مارک‌داون و HTML</p></div>
+                <div class="card"><h3>ارسال فایل</h3><p>تصویر، ویدئو، سند و هر نوع فایل</p></div>
+                <div class="card"><h3>دکمه‌های شیشه‌ای</h3><p>دکمه‌های inline با کالبک و لینک</p></div>
+                <div class="card"><h3>مدیریت رویدادها</h3><p>رویدادهای پیام، کالبک، ویرایش و حذف</p></div>
+                <div class="card"><h3>گروه و کانال</h3><p>ارسال و دریافت در گروه‌ها و کانال‌ها</p></div>
+                <div class="card"><h3>نشست خودکار</h3><p>ذخیره نشست و ورود مجدد بدون کد</p></div>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">کلاس SoroushClient</h2>
+            <p>کلاس اصلی برای برقراری ارتباط با سروش پلاس.</p>
+
+            <h3>پارامترهای سازنده</h3>
+            <table>
+                <thead><tr><th>پارامتر</th><th>نوع</th><th>توضیح</th><th>پیش‌فرض</th></tr></thead>
+                <tbody>
+                    <tr><td><span class="inline-code">session</span></td><td>str</td><td>نام فایل نشست (اجباری)</td><td>—</td></tr>
+                    <tr><td><span class="inline-code">api_id</span></td><td>int</td><td>شناسه API (فقط تلگرام)</td><td>None</td></tr>
+                    <tr><td><span class="inline-code">api_hash</span></td><td>str</td><td>هش API (فقط تلگرام)</td><td>None</td></tr>
+                    <tr><td><span class="inline-code">timeout</span></td><td>int</td><td>تایم‌اوت به ثانیه</td><td>10</td></tr>
+                    <tr><td><span class="inline-code">proxy</span></td><td>tuple</td><td>تنظیمات پروکسی</td><td>None</td></tr>
+                    <tr><td><span class="inline-code">flood_sleep_threshold</span></td><td>int</td><td>تاخیر بین درخواست‌ها</td><td>60</td></tr>
+                    <tr><td><span class="inline-code">device_model</span></td><td>str</td><td>مدل دستگاه</td><td>'PC'</td></tr>
+                    <tr><td><span class="inline-code">app_version</span></td><td>str</td><td>نسخه برنامه</td><td>'1.0.0'</td></tr>
+                </tbody>
+            </table>
+
+            <h3>متدهای اصلی</h3>
+            <ul class="method-list">
+                <li>start()</li>
+                <li>send_message()</li>
+                <li>send_file()</li>
+                <li>get_messages()</li>
+                <li>forward_messages()</li>
+                <li>delete_messages()</li>
+                <li>get_entity()</li>
+                <li>disconnect()</li>
+                <li>get_me()</li>
+                <li>iter_messages()</li>
+                <li>edit_2fa()</li>
+                <li>is_user_authorized()</li>
+            </ul>
+
+            <h4>start()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.start(phone="989123456789", password=None, force_sms=False)</code></pre>
+            </div>
+            <p style="color:var(--text-secondary);">شماره موبایل را با کد کشور 98 وارد کنید. در صورت فعال بودن رمز دو مرحله‌ای، پارامتر <span class="inline-code">password</span> را پر کنید.</p>
+
+            <h4>send_message()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.send_message(
+    entity="me",
+    message="متن پیام",
+    buttons=None,
+    parse_mode="md",
+    reply_to=None,
+    schedule=None
+)</code></pre>
+            </div>
+
+            <h4>send_file()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.send_file(
+    entity="me",
+    file="/path/to/photo.jpg",
+    caption="توضیحات",
+    buttons=None
+)</code></pre>
+            </div>
+
+            <h4>get_messages()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>messages = await client.get_messages("me", limit=10)
+for msg in messages:
+    print(msg.text)</code></pre>
+            </div>
+
+            <h4>forward_messages()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.forward_messages(
+    entity="group_id",
+    messages=[123, 456],
+    from_entity="user_id"
+)</code></pre>
+            </div>
+
+            <h4>delete_messages()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.delete_messages("me", [123, 456])</code></pre>
+            </div>
+
+            <h4>disconnect()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.disconnect()</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">کلاس Button</h2>
+            <p>ساخت دکمه‌های شیشه‌ای (Inline Keyboard).</p>
+            <ul class="method-list">
+                <li>inline(text, data)</li>
+                <li>url(text, url)</li>
+                <li>callback(text, data)</li>
+                <li>force_reply()</li>
+                <li>clear()</li>
+            </ul>
+            <h4>مثال</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir import Button
+
+buttons = [
+    [Button.inline("تایید", "confirm")],
+    [Button.url("وبسایت", "https://latifipor.ir")]
+]
+await client.send_message("me", "پیام با دکمه", buttons=buttons)</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">رویدادها (Events)</h2>
+            <p>با استفاده از دکوراتور <span class="inline-code">@client.on()</span> می‌توانید به رویدادها گوش دهید.</p>
+            <ul class="method-list">
+                <li>NewMessage</li>
+                <li>CallbackQuery</li>
+                <li>MessageEdited</li>
+                <li>MessageDeleted</li>
+            </ul>
+
+            <h4>NewMessage</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir.events import NewMessage
+
+@client.on(NewMessage)
+async def handler(event):
+    if event.text == "/start":
+        await event.reply("به ربات خوش آمدید!")</code></pre>
+            </div>
+
+            <h4>CallbackQuery</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir.events import CallbackQuery
+
+@client.on(CallbackQuery)
+async def handle_callback(event):
+    if event.data == "confirm":
+        await event.answer("تایید شد!", show_alert=False)
+        await event.edit("عملیات موفق")</code></pre>
+            </div>
+
+            <h4>MessageEdited و MessageDeleted</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir.events import MessageEdited, MessageDeleted
+
+@client.on(MessageEdited)
+async def on_edit(event):
+    print(f"پیام ویرایش شد: {event.text}")
+
+@client.on(MessageDeleted)
+async def on_delete(event):
+    print(f"پیام‌های {event.message_ids} حذف شدند")</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">مثال‌های پیشرفته</h2>
+
+            <h4>ربات با دکمه و کالبک</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir import SoroushClient, Button
+from srushplusir.events import NewMessage, CallbackQuery
+import asyncio
+
+client = SoroushClient(session="bot_session")
+
+@client.on(NewMessage)
+async def start(event):
+    if event.text == "/start":
+        buttons = [[Button.inline("نمایش آمار", "stats")]]
+        await event.reply("به ربات خوش آمدید", buttons=buttons)
+
+@client.on(CallbackQuery)
+async def stats(event):
+    if event.data == "stats":
+        await event.answer("۱۰۰ پیام ارسال شده", show_alert=True)
+
+async def main():
+    await client.start(phone="989123456789")
+    await client.run_until_disconnected()
+
+asyncio.run(main())</code></pre>
+            </div>
+
+            <h4>ارسال فایل با توضیحات</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.send_file(
+    "me",
+    "/sdcard/Pictures/photo.jpg",
+    caption="این یک عکس زیبا است"
+)</code></pre>
+            </div>
+
+            <h4>دریافت آخرین پیام‌ها</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>messages = await client.get_messages("me", limit=5)
+for msg in messages:
+    print(f"{msg.sender_id}: {msg.text[:30]}...")</code></pre>
+            </div>
+
+            <h4>مدیریت خطا (FloodWait)</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir.errors import FloodWaitError
+
+try:
+    await client.send_message("me", "پیام")
+except FloodWaitError as e:
+    print(f"صبر کنید {e.seconds} ثانیه")
+    await asyncio.sleep(e.seconds)
+    await client.send_message("me", "پیام بعد از تاخیر")</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">نکات مهم</h2>
+            <div class="note">
+                <strong>شماره موبایل:</strong> باید با کد کشور 98 وارد شود. مثال: <span class="inline-code">989123456789</span>
+            </div>
+            <div class="note">
+                <strong>همزمانی:</strong> تمام متدها غیرهمزمان هستند و باید با <span class="inline-code">await</span> استفاده شوند.
+            </div>
+            <div class="note">
+                <strong>نشست:</strong> پس از اولین ورود، فایل نشست در همان دایرکتوری ساخته می‌شود و دیگر نیازی به کد تایید نیست.
+            </div>
+            <div class="note">
+                <strong>محدودیت درخواست:</strong> از پارامتر <span class="inline-code">flood_sleep_threshold</span> برای تنظیم تاخیر بین درخواست‌ها استفاده کنید.
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">درباره پروژه</h2>
+            <div class="grid-2">
+                <div class="card">
+                    <h3>توسعه‌دهنده</h3>
+                    <p>Mohamad Latifi Por</p>
+                    <p><a href="mailto:katghj3@gmail.com" style="color:var(--gradient-start);">katghj3@gmail.com</a></p>
+                    <p><a href="https://latifipor.ir" target="_blank" style="color:var(--gradient-start);">latifipor.ir</a></p>
+                </div>
+                <div class="card">
+                    <h3>مجوز</h3>
+                    <p>MIT</p>
+                    <p style="font-size:0.85rem;">استفاده آزاد، با ذکر نام نویسنده</p>
+                </div>
+            </div>
+            <div class="card" style="margin-top:12px;">
+                <p><strong>توجه:</strong> این کتابخانه بر پایه معماری کتابخانه‌های تلگرام طراحی شده است، اما از API اختصاصی سروش پلاس استفاده می‌کند. به دلیل شباهت ساختاری سروش پلاس به تلگرام، بسیاری از مفاهیم، رویدادها و الگوهای برنامه‌نویسی مشابه هستند، اما تمامی ارتباطات از طریق API اختصاصی سروش پلاس انجام می‌شود.</p>
+            </div>
+        </section>
+
+        <footer>
+            <div>ساخته شده توسط محمد لطیفی پور</div>
+            <div class="links">
+                <a href="https://rubika.ir/Pythonprogrammers" target="_blank">چنل برنامه‌نویسان پایتون در روبیکا</a>
+            </div>
+            <div style="margin-top:8px;font-size:0.75rem;opacity:0.7;">نسخه 1.0.0</div>
+        </footer>
+    </div>
+
+    <script>
+        function copyCode(btn) {
+            const pre = btn.parentElement.querySelector('pre');
+            const code = pre ? pre.innerText : '';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(() => {
+                    const orig = btn.textContent;
+                    btn.textContent = 'کپی شد';
+                    setTimeout(() => btn.textContent = orig, 1500);
+                }).catch(() => fallbackCopy(btn, pre, code));
+            } else {
+                fallbackCopy(btn, pre, code);
+            }
+        }
+
+        function fallbackCopy(btn, pre, code) {
+            const range = document.createRange();
+            range.selectNodeContents(pre);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            try {
+                document.execCommand('copy');
+                const orig = btn.textContent;
+                btn.textContent = 'کپی شد';
+                setTimeout(() => btn.textContent = orig, 1500);
+            } catch (e) {
+                alert('کپی دستی: متن را انتخاب کنید.');
+            }
+        }
+
+        (function() {
+            const toggle = document.getElementById('themeToggle');
+            const icon = document.getElementById('themeIcon');
+            const label = document.getElementById('themeLabel');
+            const html = document.documentElement;
+
+            const current = localStorage.getItem('theme') || 'light';
+            if (current === 'dark') {
+                html.setAttribute('data-theme', 'dark');
+                icon.textContent = '☀️';
+                label.textContent = 'تم روشن';
+            }
+
+            toggle.addEventListener('click', function() {
+                const isDark = html.getAttribute('data-theme') === 'dark';
+                if (isDark) {
+                    html.removeAttribute('data-theme');
+                    icon.textContent = '🌙';
+                    label.textContent = 'تم تاریک';
+                    localStorage.setItem('theme', 'light');
+                } else {
+                    html.setAttribute('data-theme', 'dark');
+                    icon.textContent = '☀️';
+                    label.textContent = 'تم روشن';
+                    localStorage.setItem('theme', 'dark');
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
