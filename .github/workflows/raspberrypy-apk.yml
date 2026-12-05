@@ -8,6 +8,7 @@ on:
     paths:
       - RaspberryPy-1.0.0-source.tar.gz.b64
       - .github/workflows/raspberrypy-apk.yml
+      - ci-fixes/**
   workflow_dispatch:
 
 permissions:
