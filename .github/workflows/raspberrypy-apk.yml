@@ -1,0 +1,78 @@
+name: RaspberryPy Android APK
+
+on:
+  push:
+    branches:
+      - build/raspberrypy-apk
+    paths:
+      - RaspberryPy-1.0.0-source.tar.gz.b64
+      - .github/workflows/raspberrypy-apk.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: raspberrypy-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT_DIR: ${{ runner.temp }}/RaspberryPy
+
+jobs:
+  backend-tests:
+    name: Raspberry Pi API tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Extract project source
+        run: |
+          mkdir -p "$PROJECT_DIR"
+          base64 --decode RaspberryPy-1.0.0-source.tar.gz.b64 | tar -xz -C "$PROJECT_DIR"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: RaspberryPy-1.0.0-source.tar.gz.b64
+      - name: Install backend test dependencies
+        run: python -m pip install -r "$PROJECT_DIR/raspberry-pi/requirements-dev.txt"
+      - name: Run API tests
+        working-directory: ${{ runner.temp }}/RaspberryPy/raspberry-pi
+        run: python -m pytest -q
+
+  android-apk:
+    name: Build installable debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Extract project source
+        run: |
+          mkdir -p "$PROJECT_DIR"
+          base64 --decode RaspberryPy-1.0.0-source.tar.gz.b64 | tar -xz -C "$PROJECT_DIR"
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+      - name: Assemble debug APK
+        run: gradle --no-daemon --stacktrace -p "$PROJECT_DIR/android" clean :app:assembleDebug
+      - name: Verify APK exists
+        run: test -s "$PROJECT_DIR/android/app/build/outputs/apk/debug/app-debug.apk"
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: RaspberryPy-1.0.0-debug-apk
+          path: ${{ runner.temp }}/RaspberryPy/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
