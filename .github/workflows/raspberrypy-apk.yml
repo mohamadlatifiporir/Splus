@@ -5,7 +5,7 @@ on:
     branches:
       - build/raspberrypy-apk
     paths:
-      - RaspberryPy-2.0.0-source.tar.xz.b64
+      - raspberrypy-v2/COMPLETE
       - .github/workflows/raspberrypy-apk.yml
   workflow_dispatch:
 
@@ -26,7 +26,7 @@ jobs:
       - name: Extract project source
         run: |
           mkdir -p "$RUNNER_TEMP/RaspberryPy"
-          base64 --decode RaspberryPy-2.0.0-source.tar.xz.b64 | tar -xJ -C "$RUNNER_TEMP/RaspberryPy"
+          cat raspberrypy-v2/source-*.b64 | base64 --decode | tar -xJ -C "$RUNNER_TEMP/RaspberryPy"
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
