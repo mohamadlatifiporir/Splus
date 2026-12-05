@@ -1,14 +1,12 @@
 name: RaspberryPy Android APK
-# Build branch registered with the default-branch workflow.
 
 on:
   push:
     branches:
       - build/raspberrypy-apk
     paths:
-      - RaspberryPy-1.0.0-source.tar.gz.b64
+      - RaspberryPy-2.0.0-source.tar.gz.b64
       - .github/workflows/raspberrypy-apk.yml
-      - ci-fixes/**
   workflow_dispatch:
 
 permissions:
@@ -19,8 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend-tests:
-    name: Raspberry Pi API tests
+  python-runtime-check:
+    name: Python runtime smoke tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -28,19 +26,34 @@ jobs:
       - name: Extract project source
         run: |
           mkdir -p "$RUNNER_TEMP/RaspberryPy"
-          base64 --decode RaspberryPy-1.0.0-source.tar.gz.b64 | tar -xz -C "$RUNNER_TEMP/RaspberryPy"
-      - name: Set up Python
+          base64 --decode RaspberryPy-2.0.0-source.tar.gz.b64 | tar -xz -C "$RUNNER_TEMP/RaspberryPy"
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install backend test dependencies
-        run: python -m pip install -r "$RUNNER_TEMP/RaspberryPy/raspberry-pi/requirements-dev.txt"
-      - name: Run API tests
-        working-directory: ${{ runner.temp }}/RaspberryPy/raspberry-pi
-        run: python -m pytest -q
+      - name: Compile Python runtime
+        run: python -m py_compile "$RUNNER_TEMP/RaspberryPy/android/app/src/main/python/runtime.py"
+      - name: Run runtime smoke tests
+        run: |
+          python - "$RUNNER_TEMP/RaspberryPy/android/app/src/main/python/runtime.py" <<'PY'
+          import importlib.util, json, sys, tempfile
+          spec = importlib.util.spec_from_file_location("runtime", sys.argv[1])
+          runtime = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(runtime)
+          with tempfile.TemporaryDirectory() as work:
+              info = json.loads(runtime.initialize(work))
+              assert info["ready"]
+              result = json.loads(runtime.run_code("print('RaspberryPy ready')\nanswer = 6 * 7\nprint(answer)"))
+              assert result["success"] and "42" in result["output"]
+              runtime.run_repl_line("value = 21")
+              repl = json.loads(runtime.run_repl_line("print(value * 2)"))
+              assert "42" in repl["output"]
+              assert len(json.loads(runtime.package_catalog())) >= 5
+          print("Python runtime smoke tests passed")
+          PY
 
   android-apk:
-    name: Build installable debug APK
+    name: Build standalone Android APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -48,37 +61,34 @@ jobs:
       - name: Extract project source
         run: |
           mkdir -p "$RUNNER_TEMP/RaspberryPy"
-          base64 --decode RaspberryPy-1.0.0-source.tar.gz.b64 | tar -xz -C "$RUNNER_TEMP/RaspberryPy"
-      - name: Apply AGP 9 built-in Kotlin build configuration
-        run: |
-          cp ci-fixes/android/build.gradle.kts "$RUNNER_TEMP/RaspberryPy/android/build.gradle.kts"
-          cp ci-fixes/android/build.gradle.kts "$RUNNER_TEMP/RaspberryPy/android/build.gradle.kts"
-          cp ci-fixes/android/app/build.gradle.kts "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/fillViewport = true/isFillViewport = true/' "$RUNNER_TEMP/RaspberryPy/android/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
-          sed -i 's/isTextSelectable = true/setTextIsSelectable(true)/' "$RUNNER_TEMP/RaspberryPy/android/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
+          base64 --decode RaspberryPy-2.0.0-source.tar.gz.b64 | tar -xz -C "$RUNNER_TEMP/RaspberryPy"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - name: Set up Python 3.11 for Chaquopy
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
-      - name: Install Android SDK packages
-        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
-      - name: Set up Gradle
+      - name: Install Android SDK 37 packages
+        run: sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' 'platform-tools'
+      - name: Set up Gradle 9.6.0
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.0'
-      - name: Assemble debug APK
+      - name: Build debug APK
         run: gradle --no-daemon --stacktrace -p "$RUNNER_TEMP/RaspberryPy/android" clean :app:assembleDebug
-      - name: Verify APK exists
+      - name: Verify installable APK
         run: test -s "$RUNNER_TEMP/RaspberryPy/android/app/build/outputs/apk/debug/app-debug.apk"
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: RaspberryPy-1.0.0-debug-apk
+          name: RaspberryPy-2.0.0-debug-apk
           path: ${{ runner.temp }}/RaspberryPy/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
