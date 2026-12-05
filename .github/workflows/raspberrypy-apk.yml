@@ -48,6 +48,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/RaspberryPy"
           base64 --decode RaspberryPy-1.0.0-source.tar.gz.b64 | tar -xz -C "$RUNNER_TEMP/RaspberryPy"
+      - name: Apply AGP 9 built-in Kotlin build configuration
+        run: |
+          cp ci-fixes/android/build.gradle.kts "$RUNNER_TEMP/RaspberryPy/android/build.gradle.kts"
+          cp ci-fixes/android/app/build.gradle.kts "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
