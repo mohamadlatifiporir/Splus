@@ -1,0 +1,38 @@
+name: Export PyGo Android project for redesign
+
+on:
+  push:
+    branches:
+      - build/raspberrypy-apk
+    paths:
+      - .github/workflows/export-pygo-android-project.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore exact PyGo Android source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/PyGo"
+          mkdir -p "$ROOT"
+          cat pygo-custom/chunks/00-*.b64 pygo-custom/archive-part-01.b64 pygo-custom/archive-part-02.b64 pygo-custom/chunks/03-*.b64 | tr -d '\n\r ' | base64 --decode > "$RUNNER_TEMP/pygo-custom.tar.gz"
+          tar -tzf "$RUNNER_TEMP/pygo-custom.tar.gz" >/dev/null
+          tar -xzf "$RUNNER_TEMP/pygo-custom.tar.gz" -C "$ROOT"
+          cp pygo-custom/settings.gradle.kts "$ROOT/settings.gradle.kts"
+          mkdir -p "$ROOT/app/src/main/res/xml" "$ROOT/app/src/main/res/drawable-nodpi"
+          cp pygo-custom/network_security_config.xml "$ROOT/app/src/main/res/xml/network_security_config.xml"
+          curl -fsSL 'https://raw.githubusercontent.com/mohamadlatifiporir/Splus/main/Interlocking%20Black%20PG%20Monogram.png' -o "$ROOT/app/src/main/res/drawable-nodpi/pygo_brand.png"
+          cd "$RUNNER_TEMP"
+          zip -qr PyGo-Android-Project.zip PyGo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PyGo-Android-Project
+          path: ${{ runner.temp }}/PyGo-Android-Project.zip
+          retention-days: 7
