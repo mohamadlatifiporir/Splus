@@ -1,0 +1,1 @@
+PyGo 3.0.0 build trigger. Source segments have verified Git blob hashes.
