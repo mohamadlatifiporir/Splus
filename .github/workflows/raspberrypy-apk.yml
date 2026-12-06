@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: raspberrypy-apk-${{ github.ref }}
@@ -43,7 +43,7 @@ jobs:
           with tempfile.TemporaryDirectory() as work:
               info = json.loads(runtime.initialize(work))
               assert info["ready"]
-              result = json.loads(runtime.run_code("print('RaspberryPy ready')\nanswer = 6 * 7\nprint(answer)"))
+              result = json.loads(runtime.run_code("print('RaspberryPy ready')\\nanswer = 6 * 7\\nprint(answer)"))
               assert result["success"] and "42" in result["output"]
               runtime.run_repl_line("value = 21")
               repl = json.loads(runtime.run_repl_line("print(value * 2)"))
@@ -101,10 +101,25 @@ jobs:
         run: gradle --no-daemon --stacktrace -p "$RUNNER_TEMP/RaspberryPy/android" clean :app:assembleDebug
       - name: Verify installable APK
         run: test -s "$RUNNER_TEMP/RaspberryPy/android/app/build/outputs/apk/debug/app-debug.apk"
-      - name: Upload installable APK
+      - name: Upload installable APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: RaspberryPy-2.0.0-debug-apk
           path: ${{ runner.temp }}/RaspberryPy/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish direct APK download on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_PATH: ${{ runner.temp }}/RaspberryPy/android/app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          RELEASE_TAG="raspberrypy-v2.0.0"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_PATH#RaspberryPy-2.0.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$RELEASE_TAG" "$APK_PATH#RaspberryPy-2.0.0.apk" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "RaspberryPy 2.0.0" \
+              --notes "Standalone RaspberryPy Android application. Direct APK download is attached below."
+          fi
