@@ -31,6 +31,7 @@ jobs:
           test "$(wc -c < "$RUNNER_TEMP/pygo-custom.tar.gz")" -gt 10000
           tar -tzf "$RUNNER_TEMP/pygo-custom.tar.gz" >/dev/null
           tar -xz -f "$RUNNER_TEMP/pygo-custom.tar.gz" -C "$ROOT"
+          cp pygo-custom/settings.gradle.kts "$ROOT/settings.gradle.kts"
           test -s "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
           grep -q 'PyGoApp' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
           grep -q 'versionName = "3.0.0"' "$ROOT/app/build.gradle.kts"
