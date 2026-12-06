@@ -353,8 +353,8 @@
           splashCaption:"A simple space for big ideas",brandCaption:"Python development workspace",ready:"Ready to run",workspace:"WORKSPACE",editor:"Code editor",newFile:"New file",myFiles:"MY FILES",needHelp:"Quick start",helpDesc:"A few simple tips to run your first Python program.",viewGuide:"Open guide",eyebrow:"YOUR CREATIVE SPACE",welcomeTitle:"Turn your ideas into code.",welcomeText:"A clean, lightweight place to write and run Python. Less clutter, more focus.",browserRuntime:"In browser",filesCount:"Your files",languageStat:"Programming language",saveMode:"Storage",localStorage:"On this device",editorSubtitle:"Python editor",copy:"Copy",download:"Download",runCode:"Run code",pythonReady:"Python ready",saved:"Saved",saving:"Saving…",terminal:"Program output",clear:"Clear",consoleHint:"Press Run code or Ctrl + Enter to see the result.",runtimeNote:"Python runs with Pyodide. An internet connection is needed for the first runtime download.",madeBy:"Made by",guideTitle:"Getting started with PyGo",guideIntro:"PyGo is a lightweight workspace for writing and running Python in your browser.",guide1:"Write code in the editor or open one of the sample files.",guide2:"Press Run code or use the Ctrl + Enter shortcut.",guide3:"Your files are saved automatically in this browser on this device.",guide4:"The Python runtime downloads on first use; later runs start faster.",gotIt:"Got it",loadingRuntime:"Preparing Python…",running:"Running…",runDone:"Execution finished",runFailed:"Program error",runtimeFailed:"Could not load Python. Check your connection and try again.",copied:"Code copied",copyFailed:"Could not copy code",fileSaved:"File saved",noOutput:"The program produced no text output.",newFileName:"New file",fileCreated:"New file created",clearDone:"Output cleared",editorEmpty:"Write Python code here…",downloadFile:"Download file",languageName:"English"
         }
       };
-      let language = localStorage.getItem("pygo_language") || "fa";
-      let theme = localStorage.getItem("pygo_theme") || "dark";
+      let language = ["fa","en"].includes(localStorage.getItem("pygo_language")) ? localStorage.getItem("pygo_language") : "fa";
+      let theme = ["dark","light"].includes(localStorage.getItem("pygo_theme")) ? localStorage.getItem("pygo_theme") : "dark";
       let pyodide = null, loadingPyodide = null, isRunning = false, currentId = "main.py";
       const defaults = [
         {name:"main.py",code:'print("Hello, PyGo!")\n\nname = "Python"\nprint(f"Welcome to {name} 3.11")'},
@@ -418,8 +418,9 @@
         syncCurrent();
         let n=1,name;
         do{name=n===1?"untitled.py":"untitled_"+n+".py";n++;}while(files.some(f=>f.name===name));
-        files.push({name,code:"# PyGo\n\nprint(\"Hello, world!\")"});
-        currentId=name;persist();renderFiles();openFile(name);setConsole(t("fileCreated"),"success");
+        const created={name,code:"# PyGo\\n\\nprint(\"Hello, world!\")"};
+        files.push(created);currentId=name;$("codeEditor").value=created.code;$("currentFileName").textContent=name;
+        updateLines();updateCursor();persist();renderFiles();closeSidebar();setConsole(t("fileCreated"),"success");
       }
       function updateLines(){
         const count=Math.max(1,$("codeEditor").value.split("\n").length);
