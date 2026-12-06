@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Build PyGo 3.1.0 Android app
+    name: Build PyGo 3.2.0 Android app
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -106,10 +106,28 @@ jobs:
           unzip -t "$APK" >/dev/null
           sha256sum "$APK"
 
+      - name: Launch app on Android 13 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            APK="$RUNNER_TEMP/PyGo/app/build/outputs/apk/debug/app-debug.apk"
+            adb install -r "$APK"
+            adb shell am force-stop ir.latifipor.raspberrypy.debug
+            adb shell monkey -p ir.latifipor.raspberrypy.debug 1
+            sleep 20
+            if ! adb shell pidof ir.latifipor.raspberrypy.debug >/dev/null; then
+              adb logcat -d -t 3000
+              exit 1
+            fi
+
       - name: Upload PyGo APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PyGo-3.1.0-debug-apk
+          name: PyGo-3.2.0-debug-apk
           path: ${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -121,13 +139,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RELEASE_TAG="pygo-v3.1.0"
+          RELEASE_TAG="pygo-v3.2.0"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.1.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.2.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.0.0.apk" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "PyGo 3.0.0" \
+              --title "PyGo 3.2.0" \
               --notes "PyGo standalone Android Python environment. Includes the Vazirmatn font, Persian/English UI, Material 3-inspired lilac and pink design, local Python 3.11 runtime, editor, terminal, pip package manager, workspace files, and background execution."
           fi
