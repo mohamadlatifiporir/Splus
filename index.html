@@ -1,529 +1,871 @@
-<!doctype html>
-<html lang="fa" dir="rtl" data-theme="dark">
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101318">
-  <meta name="description" content="PyGo — محیط سبک و هوشمند اجرای کد پایتون در مرورگر">
-  <title>PyGo — محیط برنامه‌نویسی پایتون</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap" rel="stylesheet">
-  <style>
-    :root{
-      color-scheme:dark;
-      --bg:#101318;--surface:#191e25;--surface-2:#202731;--surface-3:#29323d;
-      --text:#edf2f8;--muted:#a1adbb;--line:rgba(222,232,245,.10);
-      --primary:#8ab4f8;--primary-strong:#6b9ff0;--on-primary:#10213a;
-      --secondary:#b8c8e3;--success:#74d7ad;--danger:#ff8b89;
-      --code:#10151c;--shadow:0 18px 48px rgba(0,0,0,.22);
-      --radius:26px;--radius-md:19px;--radius-sm:13px;
-      --ease:cubic-bezier(.2,.8,.2,1);--motion:240ms;
-    }
-    [data-theme="light"]{
-      color-scheme:light;--bg:#f4f6fb;--surface:#fff;--surface-2:#f0f3f8;--surface-3:#e5eaf2;
-      --text:#202733;--muted:#687586;--line:rgba(40,55,75,.12);
-      --primary:#315f9e;--primary-strong:#244f89;--on-primary:#fff;
-      --secondary:#526782;--success:#16855b;--danger:#c94c4c;
-      --code:#161c26;--shadow:0 18px 48px rgba(40,55,75,.09);
-    }
-    *{box-sizing:border-box}
-    html{scroll-behavior:smooth}
-    body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:"Vazirmatn",sans-serif;font-optical-sizing:auto;transition:background var(--motion) var(--ease),color var(--motion) var(--ease)}
-    button,input,textarea{font:inherit}
-    button{color:inherit}
-    a{color:inherit;text-decoration:none}
-    button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 75%,transparent);outline-offset:3px}
-    .app{min-height:100vh;display:flex;flex-direction:column}
-    .topbar{height:76px;padding:0 30px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(18px);position:sticky;top:0;z-index:20}
-    .brand{display:flex;align-items:center;gap:12px;min-width:0}
-    .brand-mark{width:43px;height:43px;border-radius:15px;background:#f8fafc;display:grid;place-items:center;overflow:hidden;box-shadow:0 5px 18px rgba(0,0,0,.16);flex:none}
-    .brand-mark img{width:100%;height:100%;object-fit:contain;padding:4px}
-    .brand-name{font-size:21px;font-weight:900;letter-spacing:-.7px;line-height:1}
-    .brand-caption{font-size:11px;color:var(--muted);margin-top:5px}
-    .top-actions{display:flex;align-items:center;gap:9px}
-    .icon-btn,.soft-btn,.primary-btn,.text-btn{border:0;cursor:pointer;transition:background var(--motion) var(--ease),transform var(--motion) var(--ease),box-shadow var(--motion) var(--ease);display:inline-flex;align-items:center;justify-content:center;gap:9px}
-    .icon-btn{width:43px;height:43px;border-radius:15px;background:var(--surface-2);color:var(--text);border:1px solid var(--line)}
-    .icon-btn:hover,.soft-btn:hover{background:var(--surface-3);transform:translateY(-1px)}
-    .icon-btn svg,.soft-btn svg,.primary-btn svg,.text-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-    .lang-btn{height:43px;padding:0 15px;border-radius:15px;background:var(--surface-2);border:1px solid var(--line);font-size:13px;font-weight:800;cursor:pointer}
-    .lang-btn:hover{background:var(--surface-3)}
-    .top-status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;padding-inline:12px}
-    .status-dot{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 0 4px color-mix(in srgb,var(--success) 15%,transparent)}
-    .layout{width:min(1480px,100%);margin:0 auto;padding:24px 26px 34px;display:grid;grid-template-columns:258px minmax(0,1fr);gap:22px;flex:1}
-    [dir="ltr"] .layout{grid-template-columns:minmax(0,1fr) 258px}
-    .sidebar{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:19px 15px;display:flex;flex-direction:column;min-height:calc(100vh - 124px);position:sticky;top:99px;align-self:start;box-shadow:var(--shadow)}
-    .side-heading{font-size:11px;color:var(--muted);font-weight:800;letter-spacing:.7px;padding:7px 10px 12px}
-    .side-action{width:100%;display:flex;align-items:center;gap:11px;text-align:start;padding:11px 12px;border:0;border-radius:14px;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;font-weight:650;transition:all var(--motion) var(--ease)}
-    .side-action svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none}
-    .side-action:hover{background:var(--surface-2);color:var(--text)}
-    .side-action.active{background:color-mix(in srgb,var(--primary) 16%,var(--surface));color:var(--primary)}
-    .side-divider{height:1px;background:var(--line);margin:15px 3px}
-    .file-title{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 10px;font-size:12px;font-weight:800}
-    .mini-add{width:27px;height:27px;border:0;border-radius:9px;background:var(--surface-2);color:var(--muted);display:grid;place-items:center;cursor:pointer}
-    .mini-add:hover{background:var(--surface-3);color:var(--text)}
-    .mini-add svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}
-    .file-list{display:grid;gap:4px}
-    .file-row{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:0;border-radius:12px;background:transparent;color:var(--muted);cursor:pointer;text-align:start;font-size:12px;transition:all var(--motion) var(--ease)}
-    .file-row:hover{background:var(--surface-2);color:var(--text)}
-    .file-row.active{background:var(--surface-2);color:var(--text)}
-    .file-row svg{width:16px;height:16px;stroke:var(--primary);fill:none;stroke-width:1.7;flex:none}
-    .file-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .side-bottom{margin-top:auto;padding-top:22px}
-    .help-card{padding:15px;border-radius:18px;background:linear-gradient(145deg,color-mix(in srgb,var(--primary) 18%,var(--surface-2)),var(--surface-2));border:1px solid var(--line)}
-    .help-symbol{width:32px;height:32px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 18%,transparent);color:var(--primary);border-radius:11px;margin-bottom:10px}
-    .help-symbol svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8}
-    .help-card strong{font-size:12px}
-    .help-card p{font-size:11px;color:var(--muted);line-height:1.8;margin:5px 0 11px}
-    .text-btn{background:transparent;color:var(--primary);font-size:12px;font-weight:800;padding:0}
-    .text-btn:hover{gap:13px}
-    .main{min-width:0;display:flex;flex-direction:column;gap:19px}
-    .welcome{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:3px 4px 1px;animation:rise .65s var(--ease) both}
-    .eyebrow{display:flex;align-items:center;gap:8px;color:var(--primary);font-size:11px;font-weight:800;margin-bottom:8px}
-    .eyebrow-line{height:1px;width:22px;background:var(--primary)}
-    .welcome h1{font-size:clamp(23px,3vw,32px);line-height:1.4;margin:0;font-weight:900;letter-spacing:-.8px}
-    .welcome p{font-size:13px;line-height:1.9;color:var(--muted);margin:6px 0 0}
-    .version-pill{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);padding:10px 14px;border-radius:30px;font-size:11px;color:var(--muted);white-space:nowrap}
-    .version-pill b{color:var(--primary);font-weight:800}
-    .stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-    .stat{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:15px 16px;display:flex;align-items:center;gap:12px;min-width:0;animation:rise .65s var(--ease) both}
-    .stat:nth-child(2){animation-delay:70ms}.stat:nth-child(3){animation-delay:140ms}
-    .stat-icon{width:39px;height:39px;display:grid;place-items:center;border-radius:13px;background:color-mix(in srgb,var(--primary) 15%,transparent);color:var(--primary);flex:none}
-    .stat-icon svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8}
-    .stat-label{font-size:10px;color:var(--muted);display:block}
-    .stat-value{font-size:15px;font-weight:850;display:block;margin-top:3px;white-space:nowrap}
-    .editor-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);animation:rise .7s var(--ease) both;animation-delay:120ms}
-    .editor-head{min-height:65px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 17px;border-bottom:1px solid var(--line)}
-    .editor-heading{display:flex;align-items:center;gap:10px;min-width:0}
-    .python-badge{width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--primary) 16%,transparent);color:var(--primary);display:grid;place-items:center;flex:none}
-    .python-badge svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7}
-    .editor-file{font-size:13px;font-weight:850}
-    .editor-sub{font-size:10px;color:var(--muted);margin-top:2px}
-    .editor-tools{display:flex;align-items:center;gap:7px}
-    .soft-btn{height:36px;padding:0 12px;background:var(--surface-2);color:var(--muted);border:1px solid var(--line);border-radius:12px;font-size:11px;font-weight:750}
-    .soft-btn svg{width:15px;height:15px}
-    .primary-btn{min-height:39px;padding:0 17px;border-radius:13px;background:var(--primary);color:var(--on-primary);font-size:12px;font-weight:900;box-shadow:0 5px 16px color-mix(in srgb,var(--primary) 18%,transparent)}
-    .primary-btn:hover{background:var(--primary-strong);transform:translateY(-2px);box-shadow:0 8px 20px color-mix(in srgb,var(--primary) 25%,transparent)}
-    .primary-btn:disabled{opacity:.55;cursor:wait;transform:none}
-    .editor-body{display:grid;grid-template-columns:48px minmax(0,1fr);min-height:350px;background:var(--code);direction:ltr}
-    .line-numbers{padding:18px 10px 18px 4px;text-align:right;color:#687789;font:12px/1.9 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;user-select:none;border-right:1px solid rgba(255,255,255,.07);overflow:hidden}
-    #codeEditor{width:100%;min-height:350px;resize:vertical;border:0;outline:0;background:transparent;color:#e5edf8;padding:18px 18px 24px;font:13px/1.9 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:4;white-space:pre;overflow:auto;caret-color:#9fc4ff}
-    #codeEditor:focus{outline:0}
-    .editor-foot{height:40px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid rgba(255,255,255,.07);background:var(--code);color:#8291a4;font-size:10px}
-    .editor-meta{display:flex;align-items:center;gap:14px}
-    .editor-meta span{display:inline-flex;align-items:center;gap:6px}
-    .editor-meta .status-dot{width:6px;height:6px;box-shadow:none}
-    .console{background:var(--surface);border:1px solid var(--line);border-radius:21px;overflow:hidden;animation:rise .75s var(--ease) both;animation-delay:180ms}
-    .console-head{display:flex;align-items:center;justify-content:space-between;padding:13px 17px;border-bottom:1px solid var(--line)}
-    .console-title{display:flex;align-items:center;gap:9px;font-size:12px;font-weight:850}
-    .console-title svg{width:17px;height:17px;stroke:var(--primary);fill:none;stroke-width:1.8}
-    .console-actions{display:flex;align-items:center;gap:12px}
-    .console-output{min-height:104px;max-height:210px;overflow:auto;padding:14px 17px;background:var(--code);color:#c9d6e5;direction:ltr;text-align:left;font:12px/1.9 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
-    .console-empty{color:#8796a8}
-    .console-success{color:#8be0b8}.console-error{color:#ff9e9b}
-    .bottom-note{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:1px 5px;color:var(--muted);font-size:10px;line-height:1.8}
-    .bottom-note a{color:var(--primary);font-weight:800}
-    .mobile-menu{display:none}
-    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.5);backdrop-filter:blur(7px);z-index:50;display:none;align-items:center;justify-content:center;padding:20px}
-    .modal-backdrop.open{display:flex;animation:fade .18s ease both}
-    .modal{width:min(460px,100%);background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:24px;box-shadow:0 24px 80px rgba(0,0,0,.35);animation:modal-in .32s var(--ease) both}
-    .modal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px}
-    .modal h2{font-size:18px;margin:0}
-    .modal p,.modal li{font-size:12px;color:var(--muted);line-height:2}
-    .modal ul{padding-inline-start:20px}
-    .modal-close{width:34px;height:34px;border:0;border-radius:11px;background:var(--surface-2);cursor:pointer}
-    .splash{position:fixed;inset:0;background:#101318;z-index:100;display:grid;place-items:center;transition:opacity .55s var(--ease),visibility .55s}
-    .splash.done{opacity:0;visibility:hidden;pointer-events:none}
-    .splash-inner{display:grid;justify-items:center;gap:22px}
-    .splash-logo{width:98px;height:98px;border-radius:32px;background:#f8fafc;padding:9px;display:grid;place-items:center;position:relative;animation:logo-bob 1.5s var(--ease) infinite}
-    .splash-logo:before{content:"";position:absolute;inset:-9px;border:1px solid rgba(138,180,248,.35);border-radius:39px;animation:ring 1.7s ease-out infinite}
-    .splash-logo img{width:100%;height:100%;object-fit:contain}
-    .splash-name{font-size:22px;letter-spacing:1px;font-weight:900;color:#f5f7fb}
-    .splash-caption{font-size:11px;color:#8f9caf;margin-top:-17px}
-    .splash-bar{width:92px;height:3px;border-radius:9px;background:#252e3a;overflow:hidden}
-    .splash-bar:after{content:"";display:block;width:45%;height:100%;border-radius:9px;background:#8ab4f8;animation:loading 1.1s var(--ease) infinite}
-    @keyframes loading{from{transform:translateX(-140%)}to{transform:translateX(240%)}}
-    @keyframes ring{0%{transform:scale(.88);opacity:.8}100%{transform:scale(1.35);opacity:0}}
-    @keyframes logo-bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(2deg)}}
-    @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
-    @keyframes fade{from{opacity:0}to{opacity:1}}
-    @keyframes modal-in{from{opacity:0;transform:translateY(13px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
-    .ripple{position:relative;overflow:hidden}
-    .ripple-wave{position:absolute;border-radius:50%;background:currentColor;opacity:.13;transform:scale(0);animation:ripple .55s ease-out;pointer-events:none}
-    @keyframes ripple{to{transform:scale(3.2);opacity:0}}
-    @media(max-width:980px){
-      .layout{grid-template-columns:220px minmax(0,1fr);padding:18px 16px;gap:15px}
-      [dir="ltr"] .layout{grid-template-columns:minmax(0,1fr) 220px}
-      .sidebar{padding:15px 11px}
-      .stat{padding:12px}
-      .stat-icon{width:34px;height:34px}
-    }
-    @media(max-width:700px){
-      .topbar{height:66px;padding:0 14px}
-      .brand-mark{width:39px;height:39px;border-radius:13px}
-      .brand-name{font-size:19px}
-      .top-status{display:none}
-      .layout,[dir="ltr"] .layout{display:block;padding:17px 12px 26px}
-      .sidebar{position:fixed;top:0;bottom:0;right:0;width:min(290px,86vw);height:100dvh;min-height:0;border-radius:0 0 0 24px;z-index:45;transform:translateX(110%);transition:transform .32s var(--ease);box-shadow:0 15px 60px rgba(0,0,0,.35)}
-      [dir="ltr"] .sidebar{right:auto;left:0;transform:translateX(-110%);border-radius:0 0 24px 0}
-      .sidebar.open{transform:translateX(0)}
-      .mobile-menu{display:inline-flex}
-      .welcome{align-items:flex-start}
-      .welcome h1{font-size:23px}
-      .welcome p{font-size:11px}
-      .version-pill{font-size:10px;padding:8px 10px}
-      .stat-grid{gap:7px}
-      .stat{padding:10px 8px;gap:7px;border-radius:15px}
-      .stat-label{font-size:9px}
-      .stat-value{font-size:12px}
-      .stat-icon{width:30px;height:30px;border-radius:10px}
-      .editor-head{padding:10px 11px;flex-wrap:wrap}
-      .editor-tools{gap:5px}
-      .soft-btn{padding:0 9px;height:34px;font-size:10px}
-      .primary-btn{min-height:36px;padding:0 12px}
-      .editor-body{min-height:300px;grid-template-columns:39px minmax(0,1fr)}
-      #codeEditor{min-height:300px;padding:15px 12px;font-size:12px}
-      .line-numbers{padding:15px 7px 15px 2px;font-size:11px}
-      .editor-foot{padding:0 10px;font-size:9px}
-      .editor-meta{gap:8px}
-      .bottom-note{font-size:9px}
-    }
-    @media(max-width:430px){
-      .lang-btn{padding:0 11px}
-      .icon-btn{width:39px;height:39px;border-radius:13px}
-      .welcome{display:block}
-      .version-pill{display:inline-flex;margin-top:11px}
-      .stat{display:block}
-      .stat-icon{margin-bottom:8px}
-      .stat-value{font-size:11px}
-      .editor-heading{gap:7px}
-      .editor-sub{font-size:9px}
-      .editor-tools .soft-btn span{display:none}
-      .editor-tools .soft-btn{width:34px;padding:0}
-      .editor-tools .soft-btn svg{width:16px;height:16px}
-    }
-    @media(prefers-reduced-motion:reduce){
-      *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
-    }
-  </style>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes" />
+    <title>Srushplusir — مستندات رسمی</title>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;700;900&display=swap" rel="stylesheet" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-page: #f1f5f9;
+            --bg-card: #ffffff;
+            --bg-code: #0f172a;
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            --text-code: #e2e8f0;
+            --border: #e2e8f0;
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            --gradient-start: #1e40af;
+            --gradient-end: #4f46e5;
+            --tag-bg: #e0e7ff;
+            --tag-color: #1e3a8a;
+            --btn-bg: #f1f5f9;
+            --btn-color: #0f172a;
+            --radius: 14px;
+            --radius-sm: 8px;
+            --transition: 0.2s ease;
+        }
+
+        [data-theme="dark"] {
+            --bg-page: #0f172a;
+            --bg-card: #1e293b;
+            --bg-code: #020617;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-code: #7dd3fc;
+            --border: #334155;
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+            --gradient-start: #3b82f6;
+            --gradient-end: #8b5cf6;
+            --tag-bg: #1e293b;
+            --tag-color: #93c5fd;
+            --btn-bg: #334155;
+            --btn-color: #f1f5f9;
+        }
+
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            background: var(--bg-page);
+            color: var(--text-primary);
+            transition: background var(--transition), color var(--transition);
+            line-height: 1.7;
+            padding: 0 12px;
+            font-size: 16px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 16px 0 40px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 0 14px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .brand h1 {
+            font-weight: 900;
+            font-size: 1.8rem;
+            letter-spacing: -0.3px;
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.2;
+        }
+
+        .brand .sub {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .theme-toggle {
+            background: var(--btn-bg);
+            color: var(--btn-color);
+            border: 1px solid var(--border);
+            padding: 6px 16px;
+            border-radius: 30px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all var(--transition);
+            font-family: inherit;
+            font-weight: 500;
+            flex-shrink: 0;
+        }
+
+        .theme-toggle:hover {
+            opacity: 0.8;
+            transform: scale(0.96);
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--tag-bg);
+            color: var(--tag-color);
+            padding: 2px 12px;
+            border-radius: 30px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            margin: 2px 4px 2px 0;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border-radius: var(--radius);
+            padding: 18px 16px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            transition: transform 0.15s, box-shadow 0.15s;
+            margin-bottom: 16px;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin: 12px 0;
+        }
+
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 10px;
+            margin: 12px 0;
+        }
+
+        .feature-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--border);
+            font-weight: 400;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .feature-item .label {
+            font-weight: 700;
+            color: var(--gradient-start);
+            min-width: 50px;
+            font-size: 0.85rem;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 900;
+            margin: 32px 0 12px;
+            position: relative;
+            display: inline-block;
+            line-height: 1.3;
+        }
+
+        .section-title::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            right: 0;
+            width: 40%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--gradient-start), var(--gradient-end));
+            border-radius: 3px;
+        }
+
+        h3 {
+            font-size: 1.15rem;
+            margin: 18px 0 8px;
+        }
+
+        h4 {
+            font-size: 1rem;
+            margin: 16px 0 6px;
+            color: var(--text-secondary);
+        }
+
+        p {
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+        }
+
+        .code-wrapper {
+            position: relative;
+            margin: 10px 0;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .code-wrapper pre {
+            background: var(--bg-code);
+            padding: 12px 14px;
+            margin: 0;
+            overflow-x: auto;
+            direction: ltr;
+            text-align: left;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .code-wrapper code {
+            font-family: 'Courier New', monospace;
+            color: var(--text-code);
+            font-size: 0.8rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+            display: block;
+            line-height: 1.5;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            background: var(--btn-bg);
+            color: var(--btn-color);
+            border: none;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 0.65rem;
+            font-family: inherit;
+            cursor: pointer;
+            opacity: 0.5;
+            transition: opacity var(--transition);
+            z-index: 2;
+        }
+
+        .copy-btn:hover {
+            opacity: 1;
+        }
+
+        .inline-code {
+            background: var(--tag-bg);
+            color: var(--tag-color);
+            padding: 0 4px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.8rem;
+        }
+
+        .method-list {
+            list-style: none;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 10px;
+            margin: 6px 0 12px;
+        }
+
+        .method-list li {
+            background: var(--tag-bg);
+            color: var(--tag-color);
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 12px 0;
+            font-size: 0.85rem;
+            display: block;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        th,
+        td {
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--border);
+            text-align: right;
+            min-width: 80px;
+        }
+
+        th {
+            background: var(--bg-card);
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        tr:hover {
+            background: var(--bg-card);
+        }
+
+        .note {
+            background: var(--bg-card);
+            border-right: 3px solid var(--gradient-start);
+            padding: 10px 14px;
+            border-radius: var(--radius-sm);
+            margin: 12px 0;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+        }
+
+        footer .links {
+            margin-top: 6px;
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        footer .links a {
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        footer .links a:hover {
+            text-decoration: underline;
+        }
+
+        /* RESPONSIVE — موبایل اول */
+        @media (max-width: 640px) {
+            body {
+                padding: 0 8px;
+                font-size: 15px;
+            }
+            .container {
+                padding: 12px 0 30px;
+            }
+            .header {
+                flex-direction: column;
+                align-items: stretch;
+                text-align: center;
+                gap: 8px;
+                padding: 12px 0 10px;
+            }
+            .brand h1 {
+                font-size: 1.6rem;
+            }
+            .theme-toggle {
+                align-self: center;
+                padding: 6px 14px;
+                font-size: 0.8rem;
+            }
+            .card {
+                padding: 14px 12px;
+                margin-bottom: 12px;
+            }
+            .section-title {
+                font-size: 1.3rem;
+                margin: 24px 0 10px;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            h4 {
+                font-size: 0.95rem;
+            }
+            .grid-2,
+            .grid-3 {
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+            }
+            .feature-item {
+                font-size: 0.85rem;
+                padding: 4px 0;
+            }
+            .feature-item .label {
+                min-width: 40px;
+                font-size: 0.8rem;
+            }
+            .code-wrapper pre {
+                padding: 10px 10px;
+                font-size: 0.75rem;
+            }
+            .code-wrapper code {
+                font-size: 0.75rem;
+            }
+            .copy-btn {
+                top: 4px;
+                left: 4px;
+                padding: 2px 8px;
+                font-size: 0.6rem;
+            }
+            .method-list li {
+                font-size: 0.75rem;
+                padding: 2px 10px;
+            }
+            table {
+                font-size: 0.75rem;
+            }
+            th,
+            td {
+                padding: 6px 8px;
+                min-width: 60px;
+            }
+            .note {
+                font-size: 0.85rem;
+                padding: 8px 12px;
+            }
+            footer {
+                font-size: 0.75rem;
+                margin-top: 30px;
+                padding-top: 16px;
+            }
+            footer .links a {
+                font-size: 0.8rem;
+            }
+        }
+
+        @media (max-width: 420px) {
+            .grid-2,
+            .grid-3 {
+                grid-template-columns: 1fr;
+            }
+            .brand h1 {
+                font-size: 1.4rem;
+            }
+            .card {
+                padding: 12px 10px;
+            }
+            .code-wrapper pre {
+                padding: 8px 8px;
+                font-size: 0.7rem;
+            }
+            .code-wrapper code {
+                font-size: 0.7rem;
+            }
+            .section-title {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
 </head>
 <body>
-  <div class="splash" id="splash" aria-hidden="true">
-    <div class="splash-inner">
-      <div class="splash-logo"><img src="./Interlocking%20Black%20PG%20Monogram.png" alt=""></div>
-      <div class="splash-name">PyGo</div>
-      <div class="splash-caption" data-i18n="splashCaption">محیطی ساده برای ایده‌های بزرگ</div>
-      <div class="splash-bar"></div>
-    </div>
-  </div>
-
-  <div class="app">
-    <header class="topbar">
-      <div class="brand">
-        <button class="icon-btn mobile-menu ripple" id="menuToggle" aria-label="Menu">
-          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-        </button>
-        <div class="brand-mark"><img src="./Interlocking%20Black%20PG%20Monogram.png" alt="PyGo"></div>
-        <div>
-          <div class="brand-name">PyGo</div>
-          <div class="brand-caption" data-i18n="brandCaption">محیط برنامه‌نویسی پایتون</div>
-        </div>
-      </div>
-      <div class="top-actions">
-        <div class="top-status"><span class="status-dot"></span><span data-i18n="ready">آماده اجرا</span></div>
-        <button class="lang-btn ripple" id="languageToggle" aria-label="Change language">EN</button>
-        <button class="icon-btn ripple" id="themeToggle" aria-label="Toggle theme">
-          <svg id="themeIcon" viewBox="0 0 24 24"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.6 8.6 0 1 0 20.2 15.4Z"/></svg>
-        </button>
-      </div>
-    </header>
-
-    <div class="layout">
-      <aside class="sidebar" id="sidebar">
-        <div class="side-heading" data-i18n="workspace">فضای کاری</div>
-        <button class="side-action active ripple" type="button" id="editorNav">
-          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M12 9h5M12 13h5"/></svg>
-          <span data-i18n="editor">ویرایشگر کد</span>
-        </button>
-        <button class="side-action ripple" type="button" id="newNav">
-          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-          <span data-i18n="newFile">فایل جدید</span>
-        </button>
-        <div class="side-divider"></div>
-        <div class="file-title">
-          <span data-i18n="myFiles">فایل‌های من</span>
-          <button class="mini-add ripple" id="addFile" aria-label="New file"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-        </div>
-        <div class="file-list" id="fileList"></div>
-        <div class="side-bottom">
-          <div class="help-card">
-            <div class="help-symbol"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.7 1.2c-.8 1.1-2.3 1.4-2.3 3M12 17h.01"/></svg></div>
-            <strong data-i18n="needHelp">شروع سریع</strong>
-            <p data-i18n="helpDesc">با چند نکته ساده، اولین کد پایتونت را اجرا کن.</p>
-            <button class="text-btn ripple" id="helpOpen"><span data-i18n="viewGuide">مشاهده راهنما</span><span aria-hidden="true">←</span></button>
-          </div>
-        </div>
-      </aside>
-
-      <main class="main">
-        <section class="welcome">
-          <div>
-            <div class="eyebrow"><span class="eyebrow-line"></span><span data-i18n="eyebrow">فضای خلاقیت تو</span></div>
-            <h1 data-i18n="welcomeTitle">ایده‌ات را به کد تبدیل کن.</h1>
-            <p data-i18n="welcomeText">یک محیط ساده و سبک برای نوشتن و اجرای پایتون؛ بدون شلوغی، فقط تمرکز روی کد.</p>
-          </div>
-          <div class="version-pill"><span class="status-dot"></span><span>Python</span><b>3.11</b><span>·</span><span data-i18n="browserRuntime">در مرورگر</span></div>
-        </section>
-
-        <section class="stat-grid" aria-label="Workspace information">
-          <div class="stat">
-            <div class="stat-icon"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v6h6M9 14h6M9 17h6"/></svg></div>
-            <div><span class="stat-label" data-i18n="filesCount">تعداد فایل‌ها</span><strong class="stat-value" id="fileCount">۳ فایل</strong></div>
-          </div>
-          <div class="stat">
-            <div class="stat-icon"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg></div>
-            <div><span class="stat-label" data-i18n="languageStat">زبان برنامه‌نویسی</span><strong class="stat-value">Python 3</strong></div>
-          </div>
-          <div class="stat">
-            <div class="stat-icon"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="5"/></svg></div>
-            <div><span class="stat-label" data-i18n="saveMode">ذخیره‌سازی</span><strong class="stat-value" data-i18n="localStorage">روی همین دستگاه</strong></div>
-          </div>
-        </section>
-
-        <section class="editor-card">
-          <div class="editor-head">
-            <div class="editor-heading">
-              <div class="python-badge"><svg viewBox="0 0 24 24"><path d="M12 3H8a3 3 0 0 0-3 3v3h7a2 2 0 0 1 2 2v2"/><path d="M12 21h4a3 3 0 0 0 3-3v-3h-7a2 2 0 0 1-2-2v-2"/><circle cx="9" cy="6.5" r=".7" fill="currentColor"/><circle cx="15" cy="17.5" r=".7" fill="currentColor"/></svg></div>
-              <div><div class="editor-file" id="currentFileName">main.py</div><div class="editor-sub" data-i18n="editorSubtitle">ویرایشگر پایتون</div></div>
+    <div class="container">
+        <header class="header">
+            <div class="brand">
+                <h1>Srushplusir</h1>
+                <div class="sub">کتابخانه پایتونی برای سروش پلاس &bull; نسخه 1.0.0</div>
             </div>
-            <div class="editor-tools">
-              <button class="soft-btn ripple" id="copyBtn" title="Copy code"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span data-i18n="copy">کپی</span></button>
-              <button class="soft-btn ripple" id="downloadBtn" title="Download .py"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span data-i18n="download">دریافت</span></button>
-              <button class="primary-btn ripple" id="runBtn"><svg viewBox="0 0 24 24"><path d="m8 5 12 7-12 7V5Z" fill="currentColor" stroke="none"/></svg><span data-i18n="runCode">اجرای کد</span></button>
+            <button class="theme-toggle" id="themeToggle">
+                <span id="themeIcon">🌙</span>
+                <span id="themeLabel">تم تاریک</span>
+            </button>
+        </header>
+
+        <section>
+            <div class="card" style="border:none;box-shadow:none;background:transparent;padding:0;">
+                <h2 class="section-title">معرفی</h2>
+                <p>کتابخانه <strong>Srushplusir</strong> یک کتابخانه ناهمگام (Async) برای ارتباط با پیام‌رسان سروش پلاس است. این کتابخانه امکاناتی مانند ارسال پیام، فایل، تصویر، ویدئو، دکمه‌های شیشه‌ای، مدیریت رویدادها، کار با گروه‌ها و کانال‌ها و مدیریت نشست را فراهم می‌کند. تمام متدها به صورت <span class="inline-code">async/await</span> طراحی شده‌اند.</p>
+                <p style="margin-top:6px;">
+                    <span class="badge">Async</span>
+                    <span class="badge">Python 3.7+</span>
+                    <span class="badge">MIT</span>
+                </p>
             </div>
-          </div>
-          <div class="editor-body">
-            <div class="line-numbers" id="lineNumbers">1</div>
-            <textarea id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Python code editor" dir="ltr"></textarea>
-          </div>
-          <div class="editor-foot">
-            <div class="editor-meta"><span><i class="status-dot"></i><span data-i18n="pythonReady">Python آماده</span></span><span id="saveState" data-i18n="saved">ذخیره شد</span></div>
-            <div class="editor-meta"><span id="cursorPosition">Ln 1, Col 1</span><span>UTF-8</span></div>
-          </div>
         </section>
 
-        <section class="console">
-          <div class="console-head">
-            <div class="console-title"><svg viewBox="0 0 24 24"><path d="m4 6 6 6-6 6M12 18h8"/></svg><span data-i18n="terminal">خروجی برنامه</span></div>
-            <div class="console-actions"><button class="text-btn ripple" id="clearConsole"><span data-i18n="clear">پاک‌کردن</span></button></div>
-          </div>
-          <div class="console-output" id="consoleOutput" aria-live="polite"><span class="console-empty" data-i18n="consoleHint">برای دیدن نتیجه، دکمه اجرای کد را بزن یا Ctrl + Enter را فشار بده.</span></div>
+        <section>
+            <h2 class="section-title">نصب</h2>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>pip install srushplusir</code></pre>
+            </div>
+            <p style="color:var(--text-secondary);">نصب از روی فایل محلی:</p>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>pip install /path/to/Srushplusir/</code></pre>
+            </div>
         </section>
 
-        <div class="bottom-note">
-          <span data-i18n="runtimeNote">اجرای پایتون با Pyodide انجام می‌شود و در اولین اجرا به اینترنت نیاز دارد.</span>
-          <span><span data-i18n="madeBy">ساخته شده توسط</span> <a href="https://latifipor.ir" target="_blank" rel="noopener">Mohammad Latifi Por</a></span>
-        </div>
-      </main>
-    </div>
-  </div>
+        <section>
+            <h2 class="section-title">شروع سریع</h2>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir import SoroushClient
+import asyncio
 
-  <div class="modal-backdrop" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-    <div class="modal">
-      <div class="modal-top"><h2 id="helpTitle" data-i18n="guideTitle">راهنمای شروع با PyGo</h2><button class="modal-close ripple" id="helpClose" aria-label="Close">✕</button></div>
-      <p data-i18n="guideIntro">PyGo یک محیط سبک برای نوشتن و اجرای کد پایتون در مرورگر است.</p>
-      <ul>
-        <li data-i18n="guide1">کد خود را در ویرایشگر بنویس یا یکی از فایل‌های نمونه را باز کن.</li>
-        <li data-i18n="guide2">برای اجرا روی «اجرای کد» بزن یا از میانبر Ctrl + Enter استفاده کن.</li>
-        <li data-i18n="guide3">فایل‌ها به‌صورت خودکار در حافظه مرورگر همین دستگاه ذخیره می‌شوند.</li>
-        <li data-i18n="guide4">بار اول، موتور پایتون از اینترنت دریافت می‌شود؛ اجراهای بعدی سریع‌تر آغاز می‌شوند.</li>
-      </ul>
-      <button class="primary-btn ripple" id="guideDone" style="width:100%;margin-top:8px" data-i18n="gotIt">متوجه شدم</button>
-    </div>
-  </div>
+async def main():
+    client = SoroushClient(session="my_session")
+    await client.start(phone="989123456789")
+    await client.send_message("me", "سلام دنیا")
+    await client.disconnect()
 
-  <script>
-    (() => {
-      const $ = (id) => document.getElementById(id);
-      const translations = {
-        fa:{
-          splashCaption:"محیطی ساده برای ایده‌های بزرگ",brandCaption:"محیط برنامه‌نویسی پایتون",ready:"آماده اجرا",workspace:"فضای کاری",editor:"ویرایشگر کد",newFile:"فایل جدید",myFiles:"فایل‌های من",needHelp:"شروع سریع",helpDesc:"با چند نکته ساده، اولین کد پایتونت را اجرا کن.",viewGuide:"مشاهده راهنما",eyebrow:"فضای خلاقیت تو",welcomeTitle:"ایده‌ات را به کد تبدیل کن.",welcomeText:"یک محیط ساده و سبک برای نوشتن و اجرای پایتون؛ بدون شلوغی، فقط تمرکز روی کد.",browserRuntime:"در مرورگر",filesCount:"تعداد فایل‌ها",languageStat:"زبان برنامه‌نویسی",saveMode:"ذخیره‌سازی",localStorage:"روی همین دستگاه",editorSubtitle:"ویرایشگر پایتون",copy:"کپی",download:"دریافت",runCode:"اجرای کد",pythonReady:"Python آماده",saved:"ذخیره شد",saving:"در حال ذخیره…",terminal:"خروجی برنامه",clear:"پاک‌کردن",consoleHint:"برای دیدن نتیجه، دکمه اجرای کد را بزن یا Ctrl + Enter را فشار بده.",runtimeNote:"اجرای پایتون با Pyodide انجام می‌شود و در اولین اجرا به اینترنت نیاز دارد.",madeBy:"ساخته شده توسط",guideTitle:"راهنمای شروع با PyGo",guideIntro:"PyGo یک محیط سبک برای نوشتن و اجرای کد پایتون در مرورگر است.",guide1:"کد خود را در ویرایشگر بنویس یا یکی از فایل‌های نمونه را باز کن.",guide2:"برای اجرا روی «اجرای کد» بزن یا از میانبر Ctrl + Enter استفاده کن.",guide3:"فایل‌ها به‌صورت خودکار در حافظه مرورگر همین دستگاه ذخیره می‌شوند.",guide4:"بار اول، موتور پایتون از اینترنت دریافت می‌شود؛ اجراهای بعدی سریع‌تر آغاز می‌شوند.",gotIt:"متوجه شدم",loadingRuntime:"در حال آماده‌سازی پایتون…",running:"در حال اجرا…",runDone:"اجرا کامل شد",runFailed:"خطا در اجرای برنامه",runtimeFailed:"بارگذاری پایتون ناموفق بود. اتصال اینترنت را بررسی و دوباره تلاش کن.",copied:"کد کپی شد",copyFailed:"کپی انجام نشد",fileSaved:"فایل ذخیره شد",noOutput:"برنامه خروجی متنی نداشت.",newFileName:"فایل جدید",fileCreated:"فایل جدید ساخته شد",clearDone:"خروجی پاک شد",editorEmpty:"کد پایتون را اینجا بنویس…",downloadFile:"دانلود فایل",languageName:"فارسی"
-        },
-        en:{
-          splashCaption:"A simple space for big ideas",brandCaption:"Python development workspace",ready:"Ready to run",workspace:"WORKSPACE",editor:"Code editor",newFile:"New file",myFiles:"MY FILES",needHelp:"Quick start",helpDesc:"A few simple tips to run your first Python program.",viewGuide:"Open guide",eyebrow:"YOUR CREATIVE SPACE",welcomeTitle:"Turn your ideas into code.",welcomeText:"A clean, lightweight place to write and run Python. Less clutter, more focus.",browserRuntime:"In browser",filesCount:"Your files",languageStat:"Programming language",saveMode:"Storage",localStorage:"On this device",editorSubtitle:"Python editor",copy:"Copy",download:"Download",runCode:"Run code",pythonReady:"Python ready",saved:"Saved",saving:"Saving…",terminal:"Program output",clear:"Clear",consoleHint:"Press Run code or Ctrl + Enter to see the result.",runtimeNote:"Python runs with Pyodide. An internet connection is needed for the first runtime download.",madeBy:"Made by",guideTitle:"Getting started with PyGo",guideIntro:"PyGo is a lightweight workspace for writing and running Python in your browser.",guide1:"Write code in the editor or open one of the sample files.",guide2:"Press Run code or use the Ctrl + Enter shortcut.",guide3:"Your files are saved automatically in this browser on this device.",guide4:"The Python runtime downloads on first use; later runs start faster.",gotIt:"Got it",loadingRuntime:"Preparing Python…",running:"Running…",runDone:"Execution finished",runFailed:"Program error",runtimeFailed:"Could not load Python. Check your connection and try again.",copied:"Code copied",copyFailed:"Could not copy code",fileSaved:"File saved",noOutput:"The program produced no text output.",newFileName:"New file",fileCreated:"New file created",clearDone:"Output cleared",editorEmpty:"Write Python code here…",downloadFile:"Download file",languageName:"English"
+asyncio.run(main())</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">امکانات</h2>
+            <div class="grid-2">
+                <div class="card"><h3>ارسال پیام</h3><p>متن ساده، مارک‌داون و HTML</p></div>
+                <div class="card"><h3>ارسال فایل</h3><p>تصویر، ویدئو، سند و هر نوع فایل</p></div>
+                <div class="card"><h3>دکمه‌های شیشه‌ای</h3><p>دکمه‌های inline با کالبک و لینک</p></div>
+                <div class="card"><h3>مدیریت رویدادها</h3><p>رویدادهای پیام، کالبک، ویرایش و حذف</p></div>
+                <div class="card"><h3>گروه و کانال</h3><p>ارسال و دریافت در گروه‌ها و کانال‌ها</p></div>
+                <div class="card"><h3>نشست خودکار</h3><p>ذخیره نشست و ورود مجدد بدون کد</p></div>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">کلاس SoroushClient</h2>
+            <p>کلاس اصلی برای برقراری ارتباط با سروش پلاس.</p>
+
+            <h3>پارامترهای سازنده</h3>
+            <table>
+                <thead><tr><th>پارامتر</th><th>نوع</th><th>توضیح</th><th>پیش‌فرض</th></tr></thead>
+                <tbody>
+                    <tr><td><span class="inline-code">session</span></td><td>str</td><td>نام فایل نشست (اجباری)</td><td>—</td></tr>
+                    <tr><td><span class="inline-code">api_id</span></td><td>int</td><td>شناسه API (فقط تلگرام)</td><td>None</td></tr>
+                    <tr><td><span class="inline-code">api_hash</span></td><td>str</td><td>هش API (فقط تلگرام)</td><td>None</td></tr>
+                    <tr><td><span class="inline-code">timeout</span></td><td>int</td><td>تایم‌اوت به ثانیه</td><td>10</td></tr>
+                    <tr><td><span class="inline-code">proxy</span></td><td>tuple</td><td>تنظیمات پروکسی</td><td>None</td></tr>
+                    <tr><td><span class="inline-code">flood_sleep_threshold</span></td><td>int</td><td>تاخیر بین درخواست‌ها</td><td>60</td></tr>
+                    <tr><td><span class="inline-code">device_model</span></td><td>str</td><td>مدل دستگاه</td><td>'PC'</td></tr>
+                    <tr><td><span class="inline-code">app_version</span></td><td>str</td><td>نسخه برنامه</td><td>'1.0.0'</td></tr>
+                </tbody>
+            </table>
+
+            <h3>متدهای اصلی</h3>
+            <ul class="method-list">
+                <li>start()</li>
+                <li>send_message()</li>
+                <li>send_file()</li>
+                <li>get_messages()</li>
+                <li>forward_messages()</li>
+                <li>delete_messages()</li>
+                <li>get_entity()</li>
+                <li>disconnect()</li>
+                <li>get_me()</li>
+                <li>iter_messages()</li>
+                <li>edit_2fa()</li>
+                <li>is_user_authorized()</li>
+            </ul>
+
+            <h4>start()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.start(phone="989123456789", password=None, force_sms=False)</code></pre>
+            </div>
+            <p style="color:var(--text-secondary);">شماره موبایل را با کد کشور 98 وارد کنید. در صورت فعال بودن رمز دو مرحله‌ای، پارامتر <span class="inline-code">password</span> را پر کنید.</p>
+
+            <h4>send_message()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.send_message(
+    entity="me",
+    message="متن پیام",
+    buttons=None,
+    parse_mode="md",
+    reply_to=None,
+    schedule=None
+)</code></pre>
+            </div>
+
+            <h4>send_file()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.send_file(
+    entity="me",
+    file="/path/to/photo.jpg",
+    caption="توضیحات",
+    buttons=None
+)</code></pre>
+            </div>
+
+            <h4>get_messages()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>messages = await client.get_messages("me", limit=10)
+for msg in messages:
+    print(msg.text)</code></pre>
+            </div>
+
+            <h4>forward_messages()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.forward_messages(
+    entity="group_id",
+    messages=[123, 456],
+    from_entity="user_id"
+)</code></pre>
+            </div>
+
+            <h4>delete_messages()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.delete_messages("me", [123, 456])</code></pre>
+            </div>
+
+            <h4>disconnect()</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.disconnect()</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">کلاس Button</h2>
+            <p>ساخت دکمه‌های شیشه‌ای (Inline Keyboard).</p>
+            <ul class="method-list">
+                <li>inline(text, data)</li>
+                <li>url(text, url)</li>
+                <li>callback(text, data)</li>
+                <li>force_reply()</li>
+                <li>clear()</li>
+            </ul>
+            <h4>مثال</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir import Button
+
+buttons = [
+    [Button.inline("تایید", "confirm")],
+    [Button.url("وبسایت", "https://latifipor.ir")]
+]
+await client.send_message("me", "پیام با دکمه", buttons=buttons)</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">رویدادها (Events)</h2>
+            <p>با استفاده از دکوراتور <span class="inline-code">@client.on()</span> می‌توانید به رویدادها گوش دهید.</p>
+            <ul class="method-list">
+                <li>NewMessage</li>
+                <li>CallbackQuery</li>
+                <li>MessageEdited</li>
+                <li>MessageDeleted</li>
+            </ul>
+
+            <h4>NewMessage</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir.events import NewMessage
+
+@client.on(NewMessage)
+async def handler(event):
+    if event.text == "/start":
+        await event.reply("به ربات خوش آمدید!")</code></pre>
+            </div>
+
+            <h4>CallbackQuery</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir.events import CallbackQuery
+
+@client.on(CallbackQuery)
+async def handle_callback(event):
+    if event.data == "confirm":
+        await event.answer("تایید شد!", show_alert=False)
+        await event.edit("عملیات موفق")</code></pre>
+            </div>
+
+            <h4>MessageEdited و MessageDeleted</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir.events import MessageEdited, MessageDeleted
+
+@client.on(MessageEdited)
+async def on_edit(event):
+    print(f"پیام ویرایش شد: {event.text}")
+
+@client.on(MessageDeleted)
+async def on_delete(event):
+    print(f"پیام‌های {event.message_ids} حذف شدند")</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">مثال‌های پیشرفته</h2>
+
+            <h4>ربات با دکمه و کالبک</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir import SoroushClient, Button
+from srushplusir.events import NewMessage, CallbackQuery
+import asyncio
+
+client = SoroushClient(session="bot_session")
+
+@client.on(NewMessage)
+async def start(event):
+    if event.text == "/start":
+        buttons = [[Button.inline("نمایش آمار", "stats")]]
+        await event.reply("به ربات خوش آمدید", buttons=buttons)
+
+@client.on(CallbackQuery)
+async def stats(event):
+    if event.data == "stats":
+        await event.answer("۱۰۰ پیام ارسال شده", show_alert=True)
+
+async def main():
+    await client.start(phone="989123456789")
+    await client.run_until_disconnected()
+
+asyncio.run(main())</code></pre>
+            </div>
+
+            <h4>ارسال فایل با توضیحات</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>await client.send_file(
+    "me",
+    "/sdcard/Pictures/photo.jpg",
+    caption="این یک عکس زیبا است"
+)</code></pre>
+            </div>
+
+            <h4>دریافت آخرین پیام‌ها</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>messages = await client.get_messages("me", limit=5)
+for msg in messages:
+    print(f"{msg.sender_id}: {msg.text[:30]}...")</code></pre>
+            </div>
+
+            <h4>مدیریت خطا (FloodWait)</h4>
+            <div class="code-wrapper">
+                <button class="copy-btn" onclick="copyCode(this)">کپی</button>
+                <pre><code>from srushplusir.errors import FloodWaitError
+
+try:
+    await client.send_message("me", "پیام")
+except FloodWaitError as e:
+    print(f"صبر کنید {e.seconds} ثانیه")
+    await asyncio.sleep(e.seconds)
+    await client.send_message("me", "پیام بعد از تاخیر")</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">نکات مهم</h2>
+            <div class="note">
+                <strong>شماره موبایل:</strong> باید با کد کشور 98 وارد شود. مثال: <span class="inline-code">989123456789</span>
+            </div>
+            <div class="note">
+                <strong>همزمانی:</strong> تمام متدها غیرهمزمان هستند و باید با <span class="inline-code">await</span> استفاده شوند.
+            </div>
+            <div class="note">
+                <strong>نشست:</strong> پس از اولین ورود، فایل نشست در همان دایرکتوری ساخته می‌شود و دیگر نیازی به کد تایید نیست.
+            </div>
+            <div class="note">
+                <strong>محدودیت درخواست:</strong> از پارامتر <span class="inline-code">flood_sleep_threshold</span> برای تنظیم تاخیر بین درخواست‌ها استفاده کنید.
+            </div>
+        </section>
+
+        <section>
+            <h2 class="section-title">درباره پروژه</h2>
+            <div class="grid-2">
+                <div class="card">
+                    <h3>توسعه‌دهنده</h3>
+                    <p>Mohamad Latifi Por</p>
+                    <p><a href="mailto:katghj3@gmail.com" style="color:var(--gradient-start);">katghj3@gmail.com</a></p>
+                    <p><a href="https://latifipor.ir" target="_blank" style="color:var(--gradient-start);">latifipor.ir</a></p>
+                </div>
+                <div class="card">
+                    <h3>مجوز</h3>
+                    <p>MIT</p>
+                    <p style="font-size:0.85rem;">استفاده آزاد، با ذکر نام نویسنده</p>
+                </div>
+            </div>
+            <div class="card" style="margin-top:12px;">
+                <p><strong>توجه:</strong> این کتابخانه بر پایه معماری کتابخانه‌های تلگرام طراحی شده است، اما از API اختصاصی سروش پلاس استفاده می‌کند. به دلیل شباهت ساختاری سروش پلاس به تلگرام، بسیاری از مفاهیم، رویدادها و الگوهای برنامه‌نویسی مشابه هستند، اما تمامی ارتباطات از طریق API اختصاصی سروش پلاس انجام می‌شود.</p>
+            </div>
+        </section>
+
+        <footer>
+            <div>ساخته شده توسط محمد لطیفی پور</div>
+            <div class="links">
+                <a href="https://rubika.ir/Pythonprogrammers" target="_blank">چنل برنامه‌نویسان پایتون در روبیکا</a>
+            </div>
+            <div style="margin-top:8px;font-size:0.75rem;opacity:0.7;">نسخه 1.0.0</div>
+        </footer>
+    </div>
+
+    <script>
+        function copyCode(btn) {
+            const pre = btn.parentElement.querySelector('pre');
+            const code = pre ? pre.innerText : '';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(() => {
+                    const orig = btn.textContent;
+                    btn.textContent = 'کپی شد';
+                    setTimeout(() => btn.textContent = orig, 1500);
+                }).catch(() => fallbackCopy(btn, pre, code));
+            } else {
+                fallbackCopy(btn, pre, code);
+            }
         }
-      };
-      let language = ["fa","en"].includes(localStorage.getItem("pygo_language")) ? localStorage.getItem("pygo_language") : "fa";
-      let theme = ["dark","light"].includes(localStorage.getItem("pygo_theme")) ? localStorage.getItem("pygo_theme") : "dark";
-      let pyodide = null, loadingPyodide = null, isRunning = false, currentId = "main.py";
-      const defaults = [
-        {name:"main.py",code:'print("Hello, PyGo!")\n\nname = "Python"\nprint(f"Welcome to {name} 3.11")'},
-        {name:"hello.py",code:'def greet(name):\n    return f"سلام {name}!"\n\nprint(greet("PyGo"))'},
-        {name:"math_demo.py",code:'numbers = [2, 4, 6, 8, 10]\naverage = sum(numbers) / len(numbers)\n\nprint("Numbers:", numbers)\nprint("Average:", average)'}
-      ];
-      let files;
-      try { files = JSON.parse(localStorage.getItem("pygo_files") || "null"); } catch { files = null; }
-      if (!Array.isArray(files) || !files.length) files = defaults.map((f,i)=>({...f,id:f.name || String(i)}));
-      if (!files.some(f=>f.name===currentId)) currentId = files[0].name;
 
-      const t = (key) => (translations[language] || translations.fa)[key] || key;
-      function applyLanguage(){
-        document.documentElement.lang = language;
-        document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
-        document.querySelectorAll("[data-i18n]").forEach(el => {
-          const key = el.dataset.i18n;
-          if (translations[language][key]) el.textContent = translations[language][key];
-        });
-        $("codeEditor").placeholder = t("editorEmpty");
-        $("languageToggle").textContent = language === "fa" ? "EN" : "فا";
-        $("languageToggle").setAttribute("aria-label", language === "fa" ? "Switch to English" : "تغییر زبان به فارسی");
-        document.title = language === "fa" ? "PyGo — محیط برنامه‌نویسی پایتون" : "PyGo — Python workspace";
-        renderFiles(); updateCursor();
-      }
-      function applyTheme(){
-        document.documentElement.dataset.theme = theme;
-        $("themeIcon").innerHTML = theme === "dark"
-          ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>'
-          : '<path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.6 8.6 0 1 0 20.2 15.4Z"/>';
-        localStorage.setItem("pygo_theme",theme);
-      }
-      function persist(){
-        try{localStorage.setItem("pygo_files",JSON.stringify(files));$("saveState").textContent=t("saved");}
-        catch{$("saveState").textContent="Storage unavailable";}
-      }
-      function currentFile(){return files.find(f=>f.name===currentId)||files[0];}
-      function renderFiles(){
-        $("fileList").innerHTML="";
-        files.forEach(file=>{
-          const button=document.createElement("button");
-          button.className="file-row ripple"+(file.name===currentId?" active":"");
-          button.type="button";
-          button.innerHTML='<svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v6h6"/></svg><span></span>';
-          button.querySelector("span").textContent=file.name;
-          button.addEventListener("click",()=>openFile(file.name));
-          $("fileList").appendChild(button);
-        });
-        const count=files.length;
-        $("fileCount").textContent=language==="fa"?count.toLocaleString("fa-IR")+" فایل":count+" files";
-      }
-      function openFile(name){
-        const file=files.find(f=>f.name===name); if(!file)return;
-        syncCurrent(); currentId=name;
-        $("codeEditor").value=file.code;
-        $("currentFileName").textContent=file.name;
-        updateLines();renderFiles();updateCursor();closeSidebar();
-      }
-      function syncCurrent(){const file=currentFile();if(file)file.code=$("codeEditor").value;}
-      function addFile(){
-        syncCurrent();
-        let n=1,name;
-        do{name=n===1?"untitled.py":"untitled_"+n+".py";n++;}while(files.some(f=>f.name===name));
-        const created={name,code:"# PyGo\\n\\nprint(\"Hello, world!\")"};
-        files.push(created);currentId=name;$("codeEditor").value=created.code;$("currentFileName").textContent=name;
-        updateLines();updateCursor();persist();renderFiles();closeSidebar();setConsole(t("fileCreated"),"success");
-      }
-      function updateLines(){
-        const count=Math.max(1,$("codeEditor").value.split("\n").length);
-        $("lineNumbers").textContent=Array.from({length:count},(_,i)=>i+1).join("\n");
-        $("lineNumbers").scrollTop=$("codeEditor").scrollTop;
-      }
-      function updateCursor(){
-        const el=$("codeEditor"),before=el.value.slice(0,el.selectionStart),line=before.split("\n").length,col=before.length-before.lastIndexOf("\n");
-        $("cursorPosition").textContent="Ln "+line+", Col "+col;
-      }
-      function setConsole(message,kind="normal"){
-        const output=$("consoleOutput");output.textContent=message;
-        output.className="console-output"+(kind==="success"?" console-success":kind==="error"?" console-error":"");
-      }
-      async function ensurePyodide(){
-        if(pyodide)return pyodide;
-        if(loadingPyodide)return loadingPyodide;
-        loadingPyodide=(async()=>{
-          setConsole(t("loadingRuntime"));
-          const src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js";
-          await new Promise((resolve,reject)=>{
-            const script=document.createElement("script");script.src=src;script.async=true;
-            script.onload=resolve;script.onerror=()=>reject(new Error("Pyodide download failed"));
-            document.head.appendChild(script);
-          });
-          pyodide=await loadPyodide({indexURL:"https://cdn.jsdelivr.net/pyodide/v0.27.7/full/"});
-          return pyodide;
+        function fallbackCopy(btn, pre, code) {
+            const range = document.createRange();
+            range.selectNodeContents(pre);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            try {
+                document.execCommand('copy');
+                const orig = btn.textContent;
+                btn.textContent = 'کپی شد';
+                setTimeout(() => btn.textContent = orig, 1500);
+            } catch (e) {
+                alert('کپی دستی: متن را انتخاب کنید.');
+            }
+        }
+
+        (function() {
+            const toggle = document.getElementById('themeToggle');
+            const icon = document.getElementById('themeIcon');
+            const label = document.getElementById('themeLabel');
+            const html = document.documentElement;
+
+            const current = localStorage.getItem('theme') || 'light';
+            if (current === 'dark') {
+                html.setAttribute('data-theme', 'dark');
+                icon.textContent = '☀️';
+                label.textContent = 'تم روشن';
+            }
+
+            toggle.addEventListener('click', function() {
+                const isDark = html.getAttribute('data-theme') === 'dark';
+                if (isDark) {
+                    html.removeAttribute('data-theme');
+                    icon.textContent = '🌙';
+                    label.textContent = 'تم تاریک';
+                    localStorage.setItem('theme', 'light');
+                } else {
+                    html.setAttribute('data-theme', 'dark');
+                    icon.textContent = '☀️';
+                    label.textContent = 'تم روشن';
+                    localStorage.setItem('theme', 'dark');
+                }
+            });
         })();
-        try{return await loadingPyodide;}finally{loadingPyodide=null;}
-      }
-      async function runCode(){
-        if(isRunning)return;
-        const code=$("codeEditor").value;
-        if(!code.trim()){setConsole(t("editorEmpty"),"error");return;}
-        isRunning=true;$("runBtn").disabled=true;
-        const oldLabel=$("runBtn").querySelector("span").textContent;
-        $("runBtn").querySelector("span").textContent=t("running");
-        const lines=[];let errors=[];
-        try{
-          const runtime=await ensurePyodide();
-          runtime.setStdout({batched:s=>lines.push(s)});
-          runtime.setStderr({batched:s=>errors.push(s)});
-          await runtime.runPythonAsync(code);
-          const result=[...lines,...errors].join("\n").trim()||t("noOutput");
-          setConsole(result,errors.length?"error":"success");
-          persist();
-        }catch(error){
-          const details=errors.join("\n");
-          setConsole((details?details+"\n":"")+String(error?.message||error), "error");
-        }finally{
-          isRunning=false;$("runBtn").disabled=false;$("runBtn").querySelector("span").textContent=oldLabel;
-        }
-      }
-      function downloadFile(){
-        syncCurrent();const file=currentFile();if(!file)return;
-        const blob=new Blob([file.code],{type:"text/x-python;charset=utf-8"});
-        const url=URL.createObjectURL(blob),a=document.createElement("a");
-        a.href=url;a.download=file.name;a.click();URL.revokeObjectURL(url);persist();
-      }
-      async function copyCode(){
-        try{await navigator.clipboard.writeText($("codeEditor").value);setConsole(t("copied"),"success");}
-        catch{setConsole(t("copyFailed"),"error");}
-      }
-      function showHelp(){$("helpModal").classList.add("open");}
-      function hideHelp(){$("helpModal").classList.remove("open");}
-      function openSidebar(){$("sidebar").classList.add("open");}
-      function closeSidebar(){$("sidebar").classList.remove("open");}
-
-      $("codeEditor").value=currentFile().code;
-      $("codeEditor").addEventListener("input",()=>{updateLines();updateCursor();$("saveState").textContent=t("saving");syncCurrent();persist();});
-      $("codeEditor").addEventListener("scroll",updateLines);
-      $("codeEditor").addEventListener("click",updateCursor);
-      $("codeEditor").addEventListener("keyup",updateCursor);
-      $("codeEditor").addEventListener("keydown",e=>{
-        if(e.key==="Tab"){e.preventDefault();const el=e.target,start=el.selectionStart,end=el.selectionEnd;el.setRangeText("    ",start,end,"end");el.dispatchEvent(new Event("input"));}
-        if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();runCode();}
-      });
-      $("runBtn").addEventListener("click",runCode);
-      $("copyBtn").addEventListener("click",copyCode);
-      $("downloadBtn").addEventListener("click",downloadFile);
-      $("addFile").addEventListener("click",addFile);
-      $("newNav").addEventListener("click",addFile);
-      $("editorNav").addEventListener("click",()=>{closeSidebar();$("codeEditor").focus();});
-      $("clearConsole").addEventListener("click",()=>setConsole(t("clearDone")));
-      $("themeToggle").addEventListener("click",()=>{theme=theme==="dark"?"light":"dark";applyTheme();});
-      $("languageToggle").addEventListener("click",()=>{language=language==="fa"?"en":"fa";localStorage.setItem("pygo_language",language);applyLanguage();});
-      $("helpOpen").addEventListener("click",showHelp);
-      $("helpClose").addEventListener("click",hideHelp);
-      $("guideDone").addEventListener("click",hideHelp);
-      $("helpModal").addEventListener("click",e=>{if(e.target===$("helpModal"))hideHelp();});
-      $("menuToggle").addEventListener("click",openSidebar);
-      document.addEventListener("keydown",e=>{if(e.key==="Escape"){hideHelp();closeSidebar();}});
-      document.addEventListener("click",e=>{
-        const button=e.target.closest(".ripple");if(!button)return;
-        const rect=button.getBoundingClientRect(),size=Math.max(rect.width,rect.height);
-        const wave=document.createElement("span");wave.className="ripple-wave";wave.style.width=wave.style.height=size+"px";
-        wave.style.left=(e.clientX-rect.left-size/2)+"px";wave.style.top=(e.clientY-rect.top-size/2)+"px";
-        button.appendChild(wave);wave.addEventListener("animationend",()=>wave.remove());
-      });
-      applyTheme();applyLanguage();renderFiles();updateLines();persist();
-      setTimeout(()=>$("splash").classList.add("done"),950);
-      setTimeout(()=>$("splash").remove(),1600);
-    })();
-  </script>
+    </script>
 </body>
 </html>
