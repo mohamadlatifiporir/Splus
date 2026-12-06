@@ -73,8 +73,24 @@ jobs:
         with:
           gradle-version: '9.6.0'
 
+      - name: Apply Kotlin visibility and memory safeguards
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/PyGo"
+          sed -i 's/private data class PackageInfo/internal data class PackageInfo/' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
+          cat > "$ROOT/gradle.properties" <<'PROPS'
+          org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g
+          android.useAndroidX=true
+          kotlin.code.style=official
+          org.gradle.parallel=false
+          org.gradle.workers.max=2
+          PROPS
+          grep -q 'internal data class PackageInfo' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
+          cat "$ROOT/gradle.properties"
+
       - name: Build debug APK
-        run: gradle --no-daemon --stacktrace -p "$RUNNER_TEMP/PyGo" clean :app:assembleDebug
+        run: gradle --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g" --stacktrace -p "$RUNNER_TEMP/PyGo" clean :app:assembleDebug
 
       - name: Verify installable APK
         shell: bash
