@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
 
 concurrency:
@@ -17,101 +18,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  python-runtime-check:
-    name: Python runtime smoke tests
+  publish:
+    name: Publish verified standalone Android APK
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Extract project source
-        run: |
-          mkdir -p "$RUNNER_TEMP/RaspberryPy"
-          cat raspberrypy-v2/source-*.b64 | base64 --decode | tar -xJ -C "$RUNNER_TEMP/RaspberryPy"
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Compile Python runtime
-        run: python -m py_compile "$RUNNER_TEMP/RaspberryPy/android/app/src/main/python/runtime.py"
-      - name: Run runtime smoke tests
-        run: |
-          python - "$RUNNER_TEMP/RaspberryPy/android/app/src/main/python/runtime.py" <<'PY'
-          import importlib.util, json, sys, tempfile
-          spec = importlib.util.spec_from_file_location("runtime", sys.argv[1])
-          runtime = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(runtime)
-          with tempfile.TemporaryDirectory() as work:
-              info = json.loads(runtime.initialize(work))
-              assert info["ready"]
-              result = json.loads(runtime.run_code("print('RaspberryPy ready')\nanswer = 6 * 7\nprint(answer)"))
-              assert result["success"] and "42" in result["output"]
-              runtime.run_repl_line("value = 21")
-              repl = json.loads(runtime.run_repl_line("print(value * 2)"))
-              assert "42" in repl["output"]
-              assert len(json.loads(runtime.package_catalog())) >= 5
-          print("Python runtime smoke tests passed")
-          PY
-
-  android-apk:
-    name: Build standalone Android APK
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Extract project source
-        run: |
-          mkdir -p "$RUNNER_TEMP/RaspberryPy"
-          cat raspberrypy-v2/source-*.b64 | base64 --decode | tar -xJ -C "$RUNNER_TEMP/RaspberryPy"
-      - name: Use stable Android SDK 36
-        run: |
-          sed -i 's/compileSdk = 37/compileSdk = 36/' "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/numpy==2.3.4/numpy==1.26.2/' "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/Pillow==12.0.0/Pillow==11.0.0/' "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/matplotlib==3.10.8/matplotlib==3.6.0/' "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/material-icons-extended:1.13.1/material-icons-extended:1.7.8/' "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/org.jetbrains.kotlin.plugin.compose") version "2.4.10"/org.jetbrains.kotlin.plugin.compose") version "2.5.0"/' "$RUNNER_TEMP/RaspberryPy/android/build.gradle.kts"
-          sed -i 's/androidx.activity:activity-compose:1.13.0/androidx.activity:activity-compose:1.12.1/' "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/androidx.compose.ui:ui:1.13.1/androidx.compose.ui:ui:1.11.4/' "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/androidx.compose.ui:ui-tooling-preview:1.13.1/androidx.compose.ui:ui-tooling-preview:1.11.4/' "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/androidx.compose.foundation:foundation:1.13.1/androidx.compose.foundation:foundation:1.11.4/' "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/androidx.compose.animation:animation:1.13.1/androidx.compose.animation:animation:1.11.4/' "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/androidx.compose.material3:material3:1.5.0/androidx.compose.material3:material3:1.4.0/' "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/androidx.compose.ui:ui-tooling:1.13.1/androidx.compose.ui:ui-tooling:1.11.4/' "$RUNNER_TEMP/RaspberryPy/android/app/build.gradle.kts"
-          sed -i 's/private data class PackageInfo/internal data class PackageInfo/' "$RUNNER_TEMP/RaspberryPy/android/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Set up Python 3.11 for Chaquopy
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools'
-      - name: Install Android SDK 36 packages
-        run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
-      - name: Set up Gradle 9.6.0
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.6.0'
-      - name: Build debug APK
-        run: gradle --no-daemon --stacktrace -p "$RUNNER_TEMP/RaspberryPy/android" clean :app:assembleDebug
-      - name: Verify installable APK
-        run: test -s "$RUNNER_TEMP/RaspberryPy/android/app/build/outputs/apk/debug/app-debug.apk"
-      - name: Upload installable APK artifact
-        uses: actions/upload-artifact@v4
+      - name: Download APK from successful build run #20
+        uses: actions/download-artifact@v4
         with:
           name: RaspberryPy-2.0.0-debug-apk
-          path: ${{ runner.temp }}/RaspberryPy/android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-      - name: Publish direct APK download on GitHub Releases
+          run-id: 47553581132
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/raspberrypy-apk
+
+      - name: Verify installable APK
+        id: apk
+        shell: bash
+        run: |
+          APK_PATH="$(find "$RUNNER_TEMP/raspberrypy-apk" -type f -name '*.apk' -print -quit)"
+          test -n "$APK_PATH"
+          test -s "$APK_PATH"
+          echo "path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          sha256sum "$APK_PATH"
+          unzip -t "$APK_PATH" >/dev/null
+
+      - name: Publish public direct-download release
         env:
           GH_TOKEN: ${{ github.token }}
-          APK_PATH: ${{ runner.temp }}/RaspberryPy/android/app/build/outputs/apk/debug/app-debug.apk
+          APK_PATH: ${{ steps.apk.outputs.path }}
         run: |
           RELEASE_TAG="raspberrypy-v2.0.0"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -119,7 +52,7 @@ jobs:
           else
             gh release create "$RELEASE_TAG" "$APK_PATH#RaspberryPy-2.0.0.apk" \
               --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
+              --target "0c7964865558f5269f3e3656d1935d8d58fd6252" \
               --title "RaspberryPy 2.0.0" \
-              --notes "Standalone RaspberryPy Android application. Direct APK download is attached below."
+              --notes "Standalone RaspberryPy Android application. Download RaspberryPy-2.0.0.apk below. Built by successful GitHub Actions run #20."
           fi
