@@ -31,7 +31,56 @@ jobs:
           ROOT="$RUNNER_TEMP/PyGo"
           mkdir -p "$ROOT"
           cat raspberrypy-v2/source-*.b64 | base64 --decode | tar -xJ -C "$ROOT"
-          cat pygo-custom/archive-part-*.b64 | tr -d '\n\r ' | base64 --decode | tar -xz -C "$ROOT"
+          python - <<'PY'
+          import base64, gzip, io, pathlib, tarfile
+          folder = pathlib.Path("pygo-custom")
+          names = sorted(folder.glob("archive-part-*.b64"))
+          chunks = [p.read_text().strip() for p in names]
+          encoded = "".join(chunks)
+
+          def valid(candidate):
+              try:
+                  raw = base64.b64decode(candidate, validate=True)
+                  with gzip.GzipFile(fileobj=io.BytesIO(raw), mode="rb") as stream:
+                      stream.read()
+                  with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as archive:
+                      members = archive.getmembers()
+                      paths = {m.name.lstrip("./") for m in members}
+                      required = {
+                          "app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt",
+                          "app/src/main/AndroidManifest.xml",
+                          "app/src/main/res/values/styles.xml",
+                          "app/build.gradle.kts",
+                          "build.gradle.kts",
+                      }
+                      if not required.issubset(paths):
+                          return None
+                      for member in members:
+                          if member.isfile():
+                              archive.extractfile(member).read()
+                  return raw
+              except Exception:
+                  return None
+
+          raw = valid(encoded)
+          if raw is None and len(encoded) % 4 == 1:
+              matches = []
+              for index in range(len(chunks[0])):
+                  candidate = chunks[0][:index] + chunks[0][index + 1:] + "".join(chunks[1:])
+                  result = valid(candidate)
+                  if result is not None:
+                      matches.append(result)
+                      if len(matches) > 1:
+                          break
+              if len(matches) != 1:
+                  raise SystemExit(f"Could not uniquely repair source archive ({len(matches)} valid candidates)")
+              raw = matches[0]
+          if raw is None:
+              raise SystemExit("PyGo source archive failed integrity validation")
+          pathlib.Path("$RUNNER_TEMP/pygo-custom.tar.gz").write_bytes(raw)
+          print("PyGo source archive integrity verified")
+          PY
+          tar -xz -f "$RUNNER_TEMP/pygo-custom.tar.gz" -C "$ROOT"
           test -s "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
           grep -q 'PyGoApp' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
           grep -q 'versionName = "3.0.0"' "$ROOT/app/build.gradle.kts"
