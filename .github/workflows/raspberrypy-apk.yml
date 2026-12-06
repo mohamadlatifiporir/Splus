@@ -43,7 +43,7 @@ jobs:
           with tempfile.TemporaryDirectory() as work:
               info = json.loads(runtime.initialize(work))
               assert info["ready"]
-              result = json.loads(runtime.run_code("print('RaspberryPy ready')\\nanswer = 6 * 7\\nprint(answer)"))
+              result = json.loads(runtime.run_code("print('RaspberryPy ready')\nanswer = 6 * 7\nprint(answer)"))
               assert result["success"] and "42" in result["output"]
               runtime.run_repl_line("value = 21")
               repl = json.loads(runtime.run_repl_line("print(value * 2)"))
