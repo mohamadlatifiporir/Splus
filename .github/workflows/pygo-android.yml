@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Build PyGo 3.0.0 Android app
+    name: Build PyGo 3.1.0 Android app
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -37,7 +37,7 @@ jobs:
           test -s "$ROOT/app/src/main/res/xml/network_security_config.xml"
           test -s "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
           grep -q 'PyGoApp' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
-          grep -q 'versionName = "3.0.0"' "$ROOT/app/build.gradle.kts"
+          grep -q 'versionName = "3.1.0"' "$ROOT/app/build.gradle.kts"
 
       - name: Add Vazirmatn font and project icon
         shell: bash
@@ -74,7 +74,7 @@ jobs:
       - name: Set up Gradle 9.6.0
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.6.0'
+          gradle-version: '8.13'
 
       - name: Apply Kotlin visibility and memory safeguards
         shell: bash
@@ -82,6 +82,8 @@ jobs:
           set -euo pipefail
           ROOT="$RUNNER_TEMP/PyGo"
           sed -i 's/private data class PackageInfo/internal data class PackageInfo/' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
+          sed -i 's/id("com.android.application") version "9.5.0"/id("com.android.application") version "8.13.2"/' "$ROOT/build.gradle.kts"
+          sed -i 's/id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"/id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"/' "$ROOT/build.gradle.kts"
           cat > "$ROOT/gradle.properties" <<'PROPS'
           org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g
           android.useAndroidX=true
@@ -107,7 +109,7 @@ jobs:
       - name: Upload PyGo APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PyGo-3.0.0-debug-apk
+          name: PyGo-3.1.0-debug-apk
           path: ${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -119,9 +121,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RELEASE_TAG="pygo-v3.0.0"
+          RELEASE_TAG="pygo-v3.1.0"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.0.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.1.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.0.0.apk" \
               --repo "$GITHUB_REPOSITORY" \
