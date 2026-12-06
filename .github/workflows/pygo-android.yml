@@ -12,10 +12,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: pygo-android-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     name: Build PyGo 3.0.0 Android app
