@@ -32,6 +32,9 @@ jobs:
           tar -tzf "$RUNNER_TEMP/pygo-custom.tar.gz" >/dev/null
           tar -xz -f "$RUNNER_TEMP/pygo-custom.tar.gz" -C "$ROOT"
           cp pygo-custom/settings.gradle.kts "$ROOT/settings.gradle.kts"
+          mkdir -p "$ROOT/app/src/main/res/xml"
+          cp pygo-custom/network_security_config.xml "$ROOT/app/src/main/res/xml/network_security_config.xml"
+          test -s "$ROOT/app/src/main/res/xml/network_security_config.xml"
           test -s "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
           grep -q 'PyGoApp' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
           grep -q 'versionName = "3.0.0"' "$ROOT/app/build.gradle.kts"
