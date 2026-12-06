@@ -1,0 +1,52 @@
+name: Publish RaspberryPy Public APK Release
+
+on:
+  push:
+    branches:
+      - build/raspberrypy-apk
+    paths:
+      - .github/workflows/publish-raspberrypy-release.yml
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    name: Publish existing verified APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK from successful build run
+        uses: actions/download-artifact@v4
+        with:
+          name: RaspberryPy-2.0.0-debug-apk
+          run-id: 47553581132
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/raspberrypy-apk
+
+      - name: Verify APK file
+        id: apk
+        shell: bash
+        run: |
+          APK_PATH="$(find "$RUNNER_TEMP/raspberrypy-apk" -type f -name '*.apk' -print -quit)"
+          test -n "$APK_PATH"
+          test -s "$APK_PATH"
+          echo "path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          sha256sum "$APK_PATH"
+
+      - name: Publish public direct-download release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+        run: |
+          RELEASE_TAG="raspberrypy-v2.0.0"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_PATH#RaspberryPy-2.0.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$RELEASE_TAG" "$APK_PATH#RaspberryPy-2.0.0.apk" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "0c7964865558f5269f3e3656d1935d8d58fd6252" \
+              --title "RaspberryPy 2.0.0" \
+              --notes "Standalone RaspberryPy Android application. Download RaspberryPy-2.0.0.apk below. Built by successful GitHub Actions run #20."
+          fi
