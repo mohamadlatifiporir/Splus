@@ -17,6 +17,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pygo"
           cat raspberrypy-v2/source-*.b64 | base64 --decode | tar -xJ -C "$RUNNER_TEMP/pygo"
+          find "$RUNNER_TEMP/pygo" -type f -maxdepth 12 -print | sort > "$RUNNER_TEMP/pygo-source-files.txt"
+          cp "$RUNNER_TEMP/pygo-source-files.txt" "$RUNNER_TEMP/pygo/source-files.txt"
           cd "$RUNNER_TEMP"
           zip -qr pygo-android-source.zip pygo
       - uses: actions/upload-artifact@v4
