@@ -22,6 +22,7 @@ jobs:
           set -euo pipefail
           ROOT="$RUNNER_TEMP/PyGo"
           mkdir -p "$ROOT"
+          cat raspberrypy-v2/source-*.b64 | base64 --decode | tar -xJ -C "$ROOT"
           cat pygo-custom/chunks/00-*.b64 pygo-custom/archive-part-01.b64 pygo-custom/archive-part-02.b64 pygo-custom/chunks/03-*.b64 | tr -d '\n\r ' | base64 --decode > "$RUNNER_TEMP/pygo-custom.tar.gz"
           tar -tzf "$RUNNER_TEMP/pygo-custom.tar.gz" >/dev/null
           tar -xzf "$RUNNER_TEMP/pygo-custom.tar.gz" -C "$ROOT"
