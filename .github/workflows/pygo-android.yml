@@ -101,51 +101,83 @@ jobs:
         run: |
           set -euo pipefail
           ROOT="$RUNNER_TEMP/PyGo"
-          # Keep the same Android package ID for debug APKs; a .debug suffix creates a different app identity.
-          sed -i '/applicationIdSuffix/d' "$ROOT/app/build.gradle.kts"
-          grep -q 'applicationId = "ir.latifipor.raspberrypy"' "$ROOT/app/build.gradle.kts" || true
-          sed -i 's/private data class PackageInfo/internal data class PackageInfo/' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
-          sed -i 's/id("com.android.application") version "9.5.0"/id("com.android.application") version "8.13.2"/' "$ROOT/build.gradle.kts"
-          sed -i 's/id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"/id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"/' "$ROOT/build.gradle.kts"
-          python - "$ROOT/app/build.gradle.kts" <<'PY'
+          python - "$ROOT" <<'PY'
           from pathlib import Path
-          import re, sys
-          p = Path(sys.argv[1])
-          s = p.read_text()
-          s, n1 = re.subn(r'versionName\s*=\s*"[^"]+"', 'versionName = "1.0.0"', s, count=1)
-          s, n2 = re.subn(r'versionCode\s*=\s*\d+', 'versionCode = 1', s, count=1)
-          if n1 != 1 or n2 != 1:
-              raise SystemExit(f"Could not set fixed app version: name={n1}, code={n2}")
-          p.write_text(s)
-          PY
-          sed -i 's/catch (e: Exception)/catch (e: Throwable)/g' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
-          sed -i 's/catch (e: Exception)/catch (e: Throwable)/g' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt"
-          cat > "$ROOT/gradle.properties" <<'PROPS'
-          org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g
-          android.useAndroidX=true
-          kotlin.code.style=official
-          org.gradle.parallel=false
-          org.gradle.workers.max=2
-          PROPS
-          grep -q 'internal data class PackageInfo' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
-          MAIN="$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
-          sed -i '/LaunchedEffect(Unit) {/a\        delay(400)' "$MAIN"
-          python - "$MAIN" <<'PY'
-          from pathlib import Path
+          import re
           import sys
-          p = Path(sys.argv[1])
-          s = p.read_text()
-          old = """        super.onCreate(savedInstanceState)
+
+          root = Path(sys.argv[1])
+
+          def replace_once(text, old, new, description):
+              if text.count(old) != 1:
+                  raise SystemExit(f"Expected exactly one {description}, found {text.count(old)}")
+              return text.replace(old, new, 1)
+
+          app_gradle = root / "app/build.gradle.kts"
+          app = app_gradle.read_text()
+          app, suffix_count = re.subn(
+              r'^\s*applicationIdSuffix\s*=\s*"[^"]+"\s*\n',
+              '',
+              app,
+              count=1,
+              flags=re.MULTILINE,
+          )
+          if suffix_count != 1:
+              raise SystemExit("Could not remove debug application ID suffix")
+          app, version_name_count = re.subn(
+              r'versionName\s*=\s*"[^"]+"',
+              'versionName = "1.0.0"',
+              app,
+              count=1,
+          )
+          app, version_code_count = re.subn(
+              r'versionCode\s*=\s*\d+',
+              'versionCode = 1',
+              app,
+              count=1,
+          )
+          if version_name_count != 1 or version_code_count != 1:
+              raise SystemExit(
+                  f"Could not pin app version: name={version_name_count}, code={version_code_count}"
+              )
+          app_gradle.write_text(app)
+
+          root_gradle = root / "build.gradle.kts"
+          build = root_gradle.read_text()
+          build = replace_once(
+              build,
+              'id("com.android.application") version "9.5.0"',
+              'id("com.android.application") version "8.13.2"',
+              "Android Gradle Plugin version",
+          )
+          build = replace_once(
+              build,
+              'id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"',
+              'id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"',
+              "Kotlin Compose plugin version",
+          )
+          root_gradle.write_text(build)
+
+          main_path = root / "app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
+          main = main_path.read_text()
+          main = replace_once(
+              main,
+              "private data class PackageInfo",
+              "internal data class PackageInfo",
+              "PackageInfo visibility declaration",
+          )
+          main = main.replace("catch (e: Exception)", "catch (e: Throwable)")
+          old_on_create = """        super.onCreate(savedInstanceState)
                   setContent { PyGoApp(onRequestBackgroundPermission = ::requestBackgroundNotificationPermission) }
               }"""
-          new = """        super.onCreate(savedInstanceState)
+          new_on_create = """        super.onCreate(savedInstanceState)
                   window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.rgb(255, 247, 252)))
                   try {
                       setContent { PyGoApp(onRequestBackgroundPermission = ::requestBackgroundNotificationPermission) }
                   } catch (failure: Throwable) {
                       android.util.Log.e("PyGoStartup", "Unable to compose main screen", failure)
                       val fallback = android.widget.TextView(this).apply {
-                          text = "PyGo could not load its interface.\\n\\n${failure.javaClass.simpleName}: ${failure.message ?: "Unknown error"}"
+                          text = "PyGo could not load its interface.\\\\n\\\\n\${failure.javaClass.simpleName}: \${failure.message ?: "Unknown error"}"
                           textSize = 16f
                           setTextColor(android.graphics.Color.DKGRAY)
                           setPadding(32, 48, 32, 32)
@@ -154,9 +186,31 @@ jobs:
                       setContentView(fallback)
                   }
               }"""
-          if old not in s:
-              raise SystemExit("MainActivity onCreate anchor mismatch")
-          p.write_text(s.replace(old, new, 1))
+          main = replace_once(main, old_on_create, new_on_create, "MainActivity onCreate block")
+          main_path.write_text(main)
+
+          service_path = root / "app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt"
+          service = service_path.read_text()
+          service = service.replace("catch (e: Exception)", "catch (e: Throwable)")
+          service_path.write_text(service)
+
+          properties = root / "gradle.properties"
+          properties.write_text(
+              "org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g\\n"
+              "android.useAndroidX=true\\n"
+              "kotlin.code.style=official\\n"
+              "org.gradle.parallel=false\\n"
+              "org.gradle.workers.max=2\\n",
+              encoding="utf-8",
+          )
+
+          if 'applicationId = "ir.latifipor.raspberrypy"' not in app:
+              raise SystemExit("Unexpected Android application ID")
+          if 'versionName = "1.0.0"' not in app or "versionCode = 1" not in app:
+              raise SystemExit("App version validation failed")
+          if "internal data class PackageInfo" not in main:
+              raise SystemExit("PackageInfo visibility validation failed")
+          print("PyGo Gradle and Kotlin startup preparation completed.")
           PY
           cat "$ROOT/gradle.properties"
 
