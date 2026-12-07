@@ -154,7 +154,82 @@ jobs:
               }"""
           if old not in s:
               raise SystemExit("MainActivity onCreate anchor mismatch")
-          p.write_text(s.replace(old, new, 1))
+          s = s.replace(old, new, 1)
+
+          # Keep the first screen independent of the package catalog call.
+          catalog_call = '            packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }\\n'
+          if s.count(catalog_call) != 1:
+              raise SystemExit("Expected one eager package catalog call")
+          s = s.replace(catalog_call, "", 1)
+
+          old_ready = """            withContext(Dispatchers.IO) { PythonRuntime.initialize(context, workspace) }
+                      engineReady = true
+                      val initialFile = File(workspace, "main.py")"""
+          new_ready = """            withContext(Dispatchers.IO) { PythonRuntime.initialize(context, workspace) }
+                      val initialFile = File(workspace, "main.py")"""
+          if old_ready not in s:
+              raise SystemExit("Python initialization anchor mismatch")
+          s = s.replace(old_ready, new_ready, 1)
+
+          old_files = """            files = listPythonFiles(workspace)
+                      val previousRun = File(context.filesDir, "last-background-run.json")"""
+          new_files = """            files = listPythonFiles(workspace)
+                      engineReady = true
+                      val previousRun = File(context.filesDir, "last-background-run.json")"""
+          if old_files not in s:
+              raise SystemExit("Workspace-ready anchor mismatch")
+          s = s.replace(old_files, new_files, 1)
+
+          old_error = """        } catch (e: Throwable) {
+                      engineError = e.message ?: msg("Ø®Ø·Ø§ Ø¯Ø± Ø±Ø§ÙâØ§ÙØ¯Ø§Ø²Û ÙÙØ³Ø± Ù¾Ø§ÛØªÙÙ", "Could not initialize the Python runtime", english)
+                  }"""
+          new_error = """        } catch (e: Throwable) {
+                      android.util.Log.e("PyGoStartup", "Python runtime initialization failed", e)
+                      engineError = "${e.javaClass.simpleName}: ${e.message ?: msg("Ø®Ø·Ø§ Ø¯Ø± Ø±Ø§ÙâØ§ÙØ¯Ø§Ø²Û ÙÙØ³Ø± Ù¾Ø§ÛØªÙÙ", "Could not initialize the Python runtime", english)}"
+                  }"""
+          if old_error not in s:
+              raise SystemExit("Startup error handler anchor mismatch")
+          s = s.replace(old_error, new_error, 1)
+
+          old_catalog_state = """    var packageCatalog by remember { mutableStateOf(emptyList<PackageInfo>()) }
+                      val snackbars"""
+          new_catalog_state = """    var packageCatalog by remember { mutableStateOf(emptyList<PackageInfo>()) }
+                      var packageCatalogLoaded by remember { mutableStateOf(false) }
+                      val snackbars"""
+          if old_catalog_state not in s:
+              raise SystemExit("Package catalog state anchor mismatch")
+          s = s.replace(old_catalog_state, new_catalog_state, 1)
+
+          old_nav = """                        onClick = { tab = item; if (item == AppTab.FILES) files = listPythonFiles(workspace) },"""
+          new_nav = """                        onClick = {
+                                  tab = item
+                                  if (item == AppTab.FILES) files = listPythonFiles(workspace)
+                                  if (item == AppTab.PACKAGES && engineReady && !packageCatalogLoaded) {
+                                      scope.launch {
+                                          try {
+                                              packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }
+                                              packageCatalogLoaded = true
+                                          } catch (failure: Throwable) {
+                                              android.util.Log.e("PyGoStartup", "Package catalog loading failed", failure)
+                                              snackbars.showSnackbar("${failure.javaClass.simpleName}: ${failure.message ?: "Package list unavailable"}")
+                                          }
+                                      }
+                                  }
+                              },"""
+          if old_nav not in s:
+              raise SystemExit("Navigation click anchor mismatch")
+          s = s.replace(old_nav, new_nav, 1)
+
+          old_refresh = """            packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }
+                      snackbars.showSnackbar"""
+          new_refresh = """            packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }
+                      packageCatalogLoaded = true
+                      snackbars.showSnackbar"""
+          if old_refresh not in s:
+              raise SystemExit("Package install refresh anchor mismatch")
+          s = s.replace(old_refresh, new_refresh, 1)
+
+          p.write_text(s)
           PY
           cat "$ROOT/gradle.properties"
 
