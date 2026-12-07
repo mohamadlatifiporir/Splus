@@ -9,7 +9,7 @@ def rep(old,new,label):
  if n!=1: raise SystemExit(f'{label}: expected 1, found {n}')
  s=s.replace(old,new,1)
 rep('import android.content.Intent\n','import android.content.Intent\nimport android.provider.OpenableColumns\n','OpenableColumns')
-rep('import androidx.activity.compose.setContent\n','import androidx.activity.compose.setContent\nimport androidx.activity.compose.rememberLauncherForActivityResult\n','activity result launcher')
+rep('import androidx.activity.compose.setContent\n','import androidx.activity.compose.setContent\nimport androidx.activity.compose.rememberLauncherForActivityResult\nimport androidx.documentfile.provider.DocumentFile\n','activity result launcher')
 rep('import androidx.compose.material.icons.filled.PlayArrow\n','import androidx.compose.material.icons.filled.PlayArrow\nimport androidx.compose.material.icons.filled.Palette\nimport androidx.compose.material.icons.filled.FileOpen\n','icons')
 rep('import androidx.compose.material3.NavigationBarItem\n','import androidx.compose.material3.NavigationBarItem\nimport androidx.compose.material3.RadioButton\n','RadioButton')
 rep('import androidx.compose.material3.darkColorScheme\n','import androidx.compose.material3.darkColorScheme\nimport androidx.compose.material3.dynamicDarkColorScheme\nimport androidx.compose.material3.dynamicLightColorScheme\n','dynamic color imports')
@@ -172,10 +172,24 @@ rep('''    var deleteTarget by remember { mutableStateOf<String?>(null) }
 ''','''    var deleteTarget by remember { mutableStateOf<String?>(null) }
     var showNewFolderDialog by remember { mutableStateOf(false) }
     var newFolderName by rememberSaveable { mutableStateOf("NewFolder") }
+    val context = LocalContext.current
+    var selectedStorageTree by rememberSaveable {
+        mutableStateOf(context.getSharedPreferences("pygo_storage", 0).getString("tree_uri", null))
+    }
+    val storageTreePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                selectedStorageTree = uri.toString()
+                context.getSharedPreferences("pygo_storage", 0).edit().putString("tree_uri", uri.toString()).apply()
+            } catch (_: Throwable) { }
+        }
+    }
 ''','workspace folder state')
 rep('''                IconButton(onClick = onRefresh) { Icon(Icons.Filled.CheckCircle, contentDescription = "تازه‌سازی") }
                 IconButton(onClick = onNewFile) { Icon(Icons.Filled.Add, contentDescription = "فایل جدید") }
-''','''                IconButton(onClick = { showNewFolderDialog = true }) { Icon(Icons.Filled.CreateNewFolder, contentDescription = "پوشه جدید") }
+''','''                IconButton(onClick = { storageTreePicker.launch(null) }) { Icon(Icons.Filled.FolderOpen, contentDescription = "انتخاب پوشه حافظه") }
+                IconButton(onClick = { showNewFolderDialog = true }) { Icon(Icons.Filled.CreateNewFolder, contentDescription = "پوشه جدید") }
                 IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = "تازه‌سازی") }
                 IconButton(onClick = onNewFile) { Icon(Icons.Filled.Add, contentDescription = "فایل جدید") }
 ''','workspace folder button')
@@ -206,7 +220,8 @@ rep('''    if (deleteTarget != null) {
                 TextButton(onClick = {
                     val name = newFolderName.trim()
                     if (name.isNotBlank() && name !in listOf(".", "..") && !name.contains("/") && !name.contains("\\\\")) {
-                        File(workspace, name).mkdirs()
+                        val selectedTree = selectedStorageTree?.let { androidx.documentfile.provider.DocumentFile.fromTreeUri(context, android.net.Uri.parse(it)) }
+                        if (selectedTree != null) selectedTree.createDirectory(name) else File(workspace, name).mkdirs()
                         onRefresh()
                     }
                     showNewFolderDialog = false
@@ -216,6 +231,12 @@ rep('''    if (deleteTarget != null) {
         )
     }
 ''','workspace folder dialog')
+gradle_path = root/'app/build.gradle.kts'
+gradle_text = gradle_path.read_text(encoding='utf-8')
+dependency = '    implementation("androidx.documentfile:documentfile:1.0.1")'
+if dependency not in gradle_text:
+    gradle_text = gradle_text.replace('dependencies {', 'dependencies {\n'+dependency, 1)
+    gradle_path.write_text(gradle_text, encoding='utf-8')
 p.write_text(s,encoding='utf-8')
 sp=root/'app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt'
 svc=sp.read_text(encoding='utf-8')
