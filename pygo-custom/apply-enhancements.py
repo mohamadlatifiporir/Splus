@@ -133,6 +133,40 @@ rep('''                    IconButton(onClick = onToggleTheme) {
                         Icon(Icons.Filled.Palette, contentDescription = tr("انتخاب تم", "Choose theme"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
 ''','theme palette icon')
+# Reduce non-essential explanatory copy while keeping controls and errors.
+for old in [
+    '                        Text("استودیوی پایتون روی گوشی", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)\n',
+    '                Text("محیط محلی · بدون نیاز به رزبری‌پای", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)\n',
+    '            Text("Android Shell + Python REPL + pip", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)\n',
+    '            Text("پکیج‌های آماده + نصب آنلاین کتابخانه‌های سازگار با Android", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)\n',
+    '                Text("نام کتابخانه را وارد کن؛ نصب و وابستگی‌ها خودکار مدیریت می‌شوند. اینترنت فقط هنگام دانلود پکیج لازم است.", color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .88f), fontSize = 12.sp)\n',
+    '            Text("ذخیره‌شده در فضای خصوصی برنامه", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)\n',
+    '            Text("نکته: پکیج‌های دارای کد native باید wheel مخصوص Android و معماری گوشی داشته باشند؛ اگر چنین wheelای در مخزن‌ها موجود نباشد، pip پیام خطای سازگاری نشان می‌دهد.", modifier = Modifier.padding(15.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)\n'
+]:
+    s=s.replace(old, '')
+# Use Liara PyPI as the primary index; keep PyPI and Chaquopy as fallbacks.
+runtime_path = root/'app/src/main/python/runtime.py'
+runtime = runtime_path.read_text(encoding='utf-8')
+old_pip = '''        "--only-binary=:all:",
+        "--target", str(PACKAGE_DIR),
+        "--extra-index-url", "https://chaquo.com/pypi-17.2/",
+'''
+new_pip = '''        "--only-binary=:all:",
+        "--target", str(PACKAGE_DIR),
+        "--index-url", "https://package-mirror.liara.ir/repository/pypi/simple",
+        "--extra-index-url", "https://pypi.org/simple",
+        "--extra-index-url", "https://chaquo.com/pypi-17.2/",
+'''
+if runtime.count(old_pip) != 1:
+    raise SystemExit(f"Liara pip mirror patch expected 1 match, found {runtime.count(old_pip)}")
+runtime_path.write_text(runtime.replace(old_pip, new_pip, 1), encoding='utf-8')
+# Add Android's Storage Access Framework helper for user-selected folders.
+for old,new,label in [
+    ('import android.content.Intent\\n','import android.content.Intent\\nimport android.net.Uri\\n','Uri import'),
+    ('import androidx.activity.compose.rememberLauncherForActivityResult\\n','import androidx.activity.compose.rememberLauncherForActivityResult\\nimport androidx.documentfile.provider.DocumentFile\\n','DocumentFile import')
+]:
+    if old not in s: raise SystemExit(label+' anchor missing')
+    s=s.replace(old,new,1)
 p.write_text(s,encoding='utf-8')
 sp=root/'app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt'
 svc=sp.read_text(encoding='utf-8')
