@@ -296,7 +296,7 @@ jobs:
           arch: arm64-v8a
           profile: pixel_5
           disable-animations: true
-          emulator-boot-timeout: 600
+          emulator-boot-timeout: 1200
           script: |
             bash -c 'set -euo pipefail; APK="${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk"; adb logcat -c; adb install -r "$APK"; adb shell am force-stop ir.latifipor.raspberrypy; adb shell am start -W -n ir.latifipor.raspberrypy/.MainActivity; sleep 30; PROCESS="$(adb shell pidof ir.latifipor.raspberrypy)"; echo "process=$PROCESS"; RESUMED="$(adb shell dumpsys activity activities | grep "mResumedActivity" | tail -n 1 || true)"; echo "$RESUMED"; adb logcat -d -v threadtime | grep -E -i "FATAL EXCEPTION|AndroidRuntime|PyGoStartup|Chaquopy|UnsatisfiedLinkError|Fatal signal|Process: ir.latifipor.raspberrypy|ir.latifipor.raspberrypy" | tail -n 300 || true; if [ -z "$PROCESS" ]; then echo "PyGo process exited after launch."; exit 1; fi; case "$RESUMED" in *ir.latifipor.raspberrypy*) ;; *) echo "PyGo is not the resumed foreground activity."; exit 1 ;; esac; if adb logcat -d -v threadtime | grep -E -i "FATAL EXCEPTION|Fatal signal.*ir.latifipor.raspberrypy|Process: ir.latifipor.raspberrypy"; then echo "PyGo startup crash detected."; exit 1; fi; adb exec-out screencap -p > "${{ runner.temp }}/pygo-startup.png"; test -s "${{ runner.temp }}/pygo-startup.png"'
 
