@@ -204,10 +204,10 @@ jobs:
                       val previousRun = File(context.filesDir, "last-background-run.json")"""
           main = replace_once(main, old_files, new_files, "workspace ready block")
           old_catalog_state = """    var packageCatalog by remember { mutableStateOf(emptyList<PackageInfo>()) }
-                      val snackbars"""
+              val snackbars"""
           new_catalog_state = """    var packageCatalog by remember { mutableStateOf(emptyList<PackageInfo>()) }
-                      var packageCatalogLoaded by remember { mutableStateOf(false) }
-                      val snackbars"""
+              var packageCatalogLoaded by remember { mutableStateOf(false) }
+              val snackbars"""
           main = replace_once(main, old_catalog_state, new_catalog_state, "package catalog state")
           old_nav = """                        onClick = { tab = item; if (item == AppTab.FILES) files = listPythonFiles(workspace) },"""
           new_nav = """                        onClick = {
