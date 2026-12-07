@@ -15,7 +15,7 @@ rep('import androidx.compose.material3.NavigationBarItem\n','import androidx.com
 rep('import androidx.compose.material3.darkColorScheme\n','import androidx.compose.material3.darkColorScheme\nimport androidx.compose.material3.dynamicDarkColorScheme\nimport androidx.compose.material3.dynamicLightColorScheme\n','dynamic color imports')
 rep('import androidx.compose.ui.platform.LocalContext\n','import androidx.compose.ui.platform.LocalContext\nimport androidx.compose.foundation.isSystemInDarkTheme\n','system theme')
 rep('''    var darkMode by rememberSaveable { mutableStateOf(preferences.getBoolean("dark_mode", false)) }
-''','''    var themeChoice by rememberSaveable { mutableStateOf(preferences.getString("theme_mode", if (preferences.getBoolean("dark_mode", false)) "dark" else "light") ?: "system") }
+''','''    var themeChoice by rememberSaveable { mutableStateOf(preferences.getString("theme_mode", "system") ?: "system") }
     var showThemePicker by rememberSaveable { mutableStateOf(false) }
     val systemDarkMode = isSystemInDarkTheme()
     val darkMode = when (themeChoice) { "dark" -> true; "system" -> systemDarkMode; else -> false }
@@ -126,6 +126,13 @@ private fun ThemePickerDialog(selected: String, english: Boolean, onSelect: (Str
     )
 }
 '''
+rep('''                    IconButton(onClick = onToggleTheme) {
+                        Icon(if (darkMode) Icons.Filled.LightMode else Icons.Filled.DarkMode, contentDescription = tr("تغییر پوسته", "Toggle theme"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+''','''                    IconButton(onClick = onToggleTheme) {
+                        Icon(Icons.Filled.Palette, contentDescription = tr("انتخاب تم", "Choose theme"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+''','theme palette icon')
 p.write_text(s,encoding='utf-8')
 sp=root/'app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt'
 svc=sp.read_text(encoding='utf-8')
