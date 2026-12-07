@@ -63,7 +63,7 @@ jobs:
           set -euo pipefail
           ROOT="$RUNNER_TEMP/PyGo"
           echo "===== MAIN ACTIVITY SOURCE ====="
-          nl -ba "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt" | sed -n '1,520p'
+          nl -ba "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt" | sed -n '1,1400p'
           echo "===== PYTHON SERVICE SOURCE ====="
           nl -ba "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt" | sed -n '1,260p'
           echo "===== PYTHON RUNTIME SOURCE ====="
