@@ -1,1 +1,2 @@
 PyGo 3.0.0 build trigger. Source segments have verified Git blob hashes.
+Startup stability: defer package catalog and run native ARM64 smoke test.
