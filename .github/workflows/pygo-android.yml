@@ -193,4 +193,4 @@ jobs:
               --target "$GITHUB_SHA" \
               --title "PyGo 1.0.0" \
               --notes "PyGo standalone Android Python environment. Fixed app version: 1.0.0 (versionCode 1). APK signature and Android package metadata are verified before publishing."
-          fii
+          fi
