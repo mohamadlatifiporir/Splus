@@ -1,76 +1,56 @@
 from pathlib import Path
-import sys
+import re, sys
 root=Path(sys.argv[1])
-p=root/"app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
-s=p.read_text(encoding="utf-8")
+p=root/'app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt'
+s=p.read_text(encoding='utf-8')
 def rep(old,new,label):
-    global s
-    n=s.count(old)
-    if n!=1: raise SystemExit(f"{label}: expected 1, found {n}")
-    s=s.replace(old,new,1)
-
-rep("import android.content.Intent\n","import android.content.Intent\nimport android.provider.OpenableColumns\n","OpenableColumns")
-rep("import androidx.activity.compose.setContent\n","import androidx.activity.compose.setContent\nimport androidx.activity.compose.rememberLauncherForActivityResult\n","launcher")
-rep("import androidx.compose.material.icons.filled.PlayArrow\n","import androidx.compose.material.icons.filled.PlayArrow\nimport androidx.compose.material.icons.filled.Palette\nimport androidx.compose.material.icons.filled.FileOpen\n","icons")
-rep("import androidx.compose.material3.NavigationBarItem\n","import androidx.compose.material3.NavigationBarItem\nimport androidx.compose.material3.RadioButton\n","RadioButton")
-rep("import androidx.compose.ui.platform.LocalContext\n","import androidx.compose.ui.platform.LocalContext\nimport androidx.compose.foundation.isSystemInDarkTheme\n","system theme")
-
-old='''    val context = LocalContext.current
-    var darkMode by rememberSaveable { mutableStateOf(true) }
-    val colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        if (darkMode) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else if (darkMode) {
-        darkColorScheme(
-            primary = Color(0xFFD0BCFF),
-            onPrimary = Color(0xFF381E72),
-            primaryContainer = Color(0xFF4F378B),
-            onPrimaryContainer = Color(0xFFEADDFF),
-            secondary = Color(0xFFCCC2DC),
-            tertiary = Color(0xFFEFB8C8),
-            background = Color(0xFF101118),
-            surface = Color(0xFF171821),
-            surfaceVariant = Color(0xFF292A35)
-        )
-    } else {
-        lightColorScheme(
-            primary = Color(0xFF6750A4),
-            onPrimary = Color.White,
-            primaryContainer = Color(0xFFEADDFF),
-            onPrimaryContainer = Color(0xFF21005D),
-            secondary = Color(0xFF625B71),
-            tertiary = Color(0xFF7D5260)
-        )
-    }
-'''
-new='''    val context = LocalContext.current
-    var themeChoice by rememberSaveable { mutableStateOf("system") }
+ global s
+ n=s.count(old)
+ if n!=1: raise SystemExit(f'{label}: expected 1, found {n}')
+ s=s.replace(old,new,1)
+rep('import android.content.Intent\n','import android.content.Intent\nimport android.provider.OpenableColumns\n','OpenableColumns')
+rep('import androidx.activity.compose.setContent\n','import androidx.activity.compose.setContent\nimport androidx.activity.compose.rememberLauncherForActivityResult\n','activity result launcher')
+rep('import androidx.compose.material.icons.filled.PlayArrow\n','import androidx.compose.material.icons.filled.PlayArrow\nimport androidx.compose.material.icons.filled.Palette\nimport androidx.compose.material.icons.filled.FileOpen\n','icons')
+rep('import androidx.compose.material3.NavigationBarItem\n','import androidx.compose.material3.NavigationBarItem\nimport androidx.compose.material3.RadioButton\n','RadioButton')
+rep('import androidx.compose.material3.darkColorScheme\n','import androidx.compose.material3.darkColorScheme\nimport androidx.compose.material3.dynamicDarkColorScheme\nimport androidx.compose.material3.dynamicLightColorScheme\n','dynamic color imports')
+rep('import androidx.compose.ui.platform.LocalContext\n','import androidx.compose.ui.platform.LocalContext\nimport androidx.compose.foundation.isSystemInDarkTheme\n','system theme')
+rep('''    var darkMode by rememberSaveable { mutableStateOf(preferences.getBoolean("dark_mode", false)) }
+''','''    var themeChoice by rememberSaveable { mutableStateOf(preferences.getString("theme_mode", if (preferences.getBoolean("dark_mode", false)) "dark" else "light") ?: "system") }
     var showThemePicker by rememberSaveable { mutableStateOf(false) }
     val darkMode = when (themeChoice) { "dark" -> true; "system" -> isSystemInDarkTheme(); else -> false }
-    val colors = when (themeChoice) {
-        "system" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            if (darkMode) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } else if (darkMode) darkColorScheme(primary = Color(0xFFD0BCFF), onPrimary = Color(0xFF381E72), primaryContainer = Color(0xFF4F378B), onPrimaryContainer = Color(0xFFEADDFF), secondary = Color(0xFFCCC2DC), tertiary = Color(0xFFEFB8C8), background = Color(0xFF101118), surface = Color(0xFF171821), surfaceVariant = Color(0xFF292A35))
-        else lightColorScheme(primary = Color(0xFF6750A4), onPrimary = Color.White, primaryContainer = Color(0xFFEADDFF), onPrimaryContainer = Color(0xFF21005D), secondary = Color(0xFF625B71), tertiary = Color(0xFF7D5260))
-        "dark" -> darkColorScheme(primary = Color(0xFFD0BCFF), onPrimary = Color(0xFF381E72), primaryContainer = Color(0xFF4F378B), onPrimaryContainer = Color(0xFFEADDFF), secondary = Color(0xFFCCC2DC), tertiary = Color(0xFFEFB8C8), background = Color(0xFF101118), surface = Color(0xFF171821), surfaceVariant = Color(0xFF292A35))
+''','theme preference')
+s,n=re.subn(r'    val typography = Typography\(\)\.copy\([\s\S]*?\n    \)\n','    val typography = PyGoUiEnhancements.typography\n',s,count=1)
+if n!=1: raise SystemExit(f'typography block expected 1, found {n}')
+rep('''    val colors = if (darkMode) PyGoDarkColors else PyGoLightColors
+''','''    val colors = when (themeChoice) {
+        "system" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { if (darkMode) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) } else if (darkMode) PyGoDarkColors else PyGoLightColors
+        "dark" -> PyGoDarkColors
         "ocean" -> lightColorScheme(primary = Color(0xFF006A78), onPrimary = Color.White, primaryContainer = Color(0xFFB2EBF2), onPrimaryContainer = Color(0xFF002F36), secondary = Color(0xFF41666D), tertiary = Color(0xFF52617C))
         "rose" -> lightColorScheme(primary = Color(0xFF9C405D), onPrimary = Color.White, primaryContainer = Color(0xFFFFD9E2), onPrimaryContainer = Color(0xFF3E001B), secondary = Color(0xFF76565F), tertiary = Color(0xFF755B8E))
-        else -> lightColorScheme(primary = Color(0xFF6750A4), onPrimary = Color.White, primaryContainer = Color(0xFFEADDFF), onPrimaryContainer = Color(0xFF21005D), secondary = Color(0xFF625B71), tertiary = Color(0xFF7D5260))
+        else -> PyGoLightColors
     }
-'''
-rep(old,new,"theme palette")
-rep('''    androidx.compose.material3.MaterialTheme(colorScheme = colors) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            PyGoShell(darkMode = darkMode, onToggleTheme = { darkMode = !darkMode }, onRequestBackgroundPermission = onRequestBackgroundPermission)
+''','theme color schemes')
+rep('''                onToggleTheme = {
+                    darkMode = !darkMode
+                    preferences.edit().putBoolean("dark_mode", darkMode).apply()
+                },''','''                onToggleTheme = { showThemePicker = true },''','theme dialog callback')
+rep('''                onRequestBackgroundPermission = onRequestBackgroundPermission
+            )
         }
-    }
-''','''    androidx.compose.material3.MaterialTheme(colorScheme = colors, typography = PyGoUiEnhancements.typography) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            PyGoShell(darkMode = darkMode, onOpenThemeSettings = { showThemePicker = true }, onRequestBackgroundPermission = onRequestBackgroundPermission)
-            if (showThemePicker) ThemePickerDialog(selected = themeChoice, onSelect = { themeChoice = it; showThemePicker = false }, onDismiss = { showThemePicker = false })
+''','''                onRequestBackgroundPermission = onRequestBackgroundPermission
+            )
+            if (showThemePicker) ThemePickerDialog(
+                selected = themeChoice, english = english,
+                onSelect = { choice ->
+                    themeChoice = choice
+                    val selectedDark = when (choice) { "dark" -> true; "system" -> isSystemInDarkTheme(); else -> false }
+                    preferences.edit().putString("theme_mode", choice).putBoolean("dark_mode", selectedDark).apply()
+                    showThemePicker = false
+                },
+                onDismiss = { showThemePicker = false }
+            )
         }
-    }
-''',"MaterialTheme")
-rep("private fun PyGoShell(darkMode: Boolean, onToggleTheme: () -> Unit, onRequestBackgroundPermission: () -> Unit)","private fun PyGoShell(darkMode: Boolean, onOpenThemeSettings: () -> Unit, onRequestBackgroundPermission: () -> Unit)","shell callback")
+''','theme dialog placement')
 rep('''    val snackbars = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {''','''    val snackbars = remember { SnackbarHostState() }
@@ -84,87 +64,75 @@ rep('''    val snackbars = remember { SnackbarHostState() }
                 val target = safeWorkspaceFile(workspace, safeName)
                 target.parentFile?.mkdirs()
                 context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
-                    ?: throw IllegalStateException("امکان خواندن فایل انتخاب‌شده وجود ندارد")
+                    ?: throw IllegalStateException("Unable to read the selected file")
                 activeFile = safeName
                 code = target.readText(Charsets.UTF_8)
                 files = listPythonFiles(workspace)
                 tab = AppTab.EDITOR
-                scope.launch { snackbars.showSnackbar("فایل از حافظه گوشی وارد شد") }
+                scope.launch { snackbars.showSnackbar(msg("فایل از حافظه گوشی وارد شد", "File imported from device storage", english)) }
             } catch (failure: Throwable) {
-                scope.launch { snackbars.showSnackbar("بازکردن فایل ناموفق بود: \${failure.message ?: failure.javaClass.simpleName}") }
+                scope.launch { snackbars.showSnackbar(msg("بازکردن فایل ناموفق بود", "Could not open file", english)) }
             }
         }
     }
 
-    LaunchedEffect(Unit) {''',"SAF picker")
-rep('''                    IconButton(onClick = onToggleTheme) {
-                        Icon(
-                            if (darkMode) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-                            contentDescription = if (darkMode) "حالت روشن" else "حالت تاریک",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }''','''                    IconButton(onClick = onOpenThemeSettings) {
-                        Icon(Icons.Filled.Palette, contentDescription = "انتخاب تم و رنگ‌بندی", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }''',"theme button")
-rep('''                    onStop = {
-                        scope.launch { withContext(Dispatchers.IO) { PythonRuntime.cancel() }; snackbars.showSnackbar("درخواست توقف ارسال شد") }
-                    },
-                    onOpenFiles = { tab = AppTab.FILES }
-''','''                    onStop = {
-                        scope.launch { withContext(Dispatchers.IO) { PythonRuntime.cancel() }; snackbars.showSnackbar("درخواست توقف ارسال شد") }
-                    },
-                    onOpenFiles = { tab = AppTab.FILES },
+    LaunchedEffect(Unit) {''','SAF file import')
+rep('''                    }, onOpenFiles = { tab = AppTab.FILES }
+''','''                    }, onOpenFiles = { tab = AppTab.FILES },
                     onOpenExternalFile = { externalFilePicker.launch(arrayOf("*/*")) }
-''',"external picker callback")
-rep('''    onRunBackground: () -> Unit,
-    onStop: () -> Unit,
+''','external file callback')
+rep('''    onStop: () -> Unit,
     onOpenFiles: () -> Unit
-)''','''    onRunBackground: () -> Unit,
-    onStop: () -> Unit,
+) {''','''    onStop: () -> Unit,
     onOpenFiles: () -> Unit,
     onOpenExternalFile: () -> Unit
-)''',"editor signature")
-rep('''            IconButton(onClick = onOpenFiles) { Icon(Icons.Filled.Folder, contentDescription = "فایل‌ها") }
+) {''','editor signature')
+rep('''            IconButton(onClick = onOpenFiles) { Icon(Icons.Filled.Folder, contentDescription = tr("فایل‌ها", "Files")) }
 ''','''            Row {
-                IconButton(onClick = onOpenExternalFile) { Icon(Icons.Filled.FileOpen, contentDescription = "بازکردن فایل از حافظه گوشی") }
-                IconButton(onClick = onOpenFiles) { Icon(Icons.Filled.Folder, contentDescription = "فایل‌های برنامه") }
+                IconButton(onClick = onOpenExternalFile) { Icon(Icons.Filled.FileOpen, contentDescription = tr("بازکردن فایل از حافظه گوشی", "Open file from device storage")) }
+                IconButton(onClick = onOpenFiles) { Icon(Icons.Filled.Folder, contentDescription = tr("فایل‌های PyGo", "PyGo files")) }
             }
-''',"editor open actions")
-rep('''                        textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp, color = Color(0xFFE1DDF3)),
-                        placeholder = { Text("# write your Python code...", color = Color(0xFF77798C), fontFamily = FontFamily.Monospace) },
-''','''                        textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = Color(0xFFE1DDF3)),
-                        visualTransformation = PythonSyntaxTransformation(),
-                        placeholder = { Text("# write your Python code...", color = Color(0xFF77798C), fontFamily = FontFamily.Monospace) },
-''',"syntax highlighting")
-
+''','external file button')
+rep('''                         textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp, color = Color(0xFFEAE4F2)),
+                         placeholder = { Text("# write your Python code...", color = Color(0xFF9A8FA4), fontFamily = FontFamily.Monospace) },
+''','''                         textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = Color(0xFFEAE4F2)),
+                         visualTransformation = PythonSyntaxTransformation(),
+                         placeholder = { Text("# write your Python code...", color = Color(0xFF9A8FA4), fontFamily = FontFamily.Monospace) },
+''','syntax highlighting')
 s += '''
 
 @Composable
-private fun ThemePickerDialog(selected: String, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
-    val options = listOf("system" to "هماهنگ با تنظیمات گوشی", "light" to "روشن", "dark" to "تاریک", "violet" to "بنفش PyGo", "ocean" to "آبی اقیانوسی", "rose" to "صورتی رز")
+private fun ThemePickerDialog(selected: String, english: Boolean, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
+    val options = listOf(
+        "system" to msg("هماهنگ با تنظیمات گوشی", "System default", english),
+        "light" to msg("روشن", "Light", english),
+        "dark" to msg("تاریک", "Dark", english),
+        "violet" to msg("بنفش PyGo", "PyGo violet", english),
+        "ocean" to msg("آبی اقیانوسی", "Ocean blue", english),
+        "rose" to msg("صورتی رز", "Rose pink", english)
+    )
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("ظاهر و رنگ‌بندی") },
+        title = { Text(msg("ظاهر و رنگ‌بندی", "Appearance and colors", english)) },
         text = {
             Column {
                 options.forEach { (value, label) ->
-                    Row(Modifier.fillMaxWidth().clickable { onSelect(value) }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable { onSelect(value) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = selected == value, onClick = { onSelect(value) })
                         Text(label, modifier = Modifier.padding(start = 9.dp))
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(msg("بستن", "Close", english)) } }
     )
 }
 '''
-p.write_text(s,encoding="utf-8")
-
-sp=root/"app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt"
-svc=sp.read_text(encoding="utf-8")
-if "import android.app.PendingIntent" not in svc:
-    svc=svc.replace("import android.app.NotificationManager\n","import android.app.NotificationManager\nimport android.app.PendingIntent\n")
+p.write_text(s,encoding='utf-8')
+sp=root/'app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt'
+svc=sp.read_text(encoding='utf-8')
+if 'import android.app.PendingIntent' not in svc:
+ svc=svc.replace('import android.app.NotificationManager\n','import android.app.NotificationManager\nimport android.app.PendingIntent\n')
 old='''    private fun buildNotification(message: String, ongoing: Boolean): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
@@ -192,6 +160,6 @@ new='''    private fun buildNotification(message: String, ongoing: Boolean): Not
         return builder.build()
     }
 '''
-if svc.count(old)!=1: raise SystemExit(f"notification builder: expected 1, found {svc.count(old)}")
-sp.write_text(svc.replace(old,new,1),encoding="utf-8")
-print("PyGo Material 3 enhancements applied.")
+if svc.count(old)!=1: raise SystemExit(f'notification builder expected 1, found {svc.count(old)}')
+sp.write_text(svc.replace(old,new,1),encoding='utf-8')
+print('PyGo Material 3 enhancements applied.')
