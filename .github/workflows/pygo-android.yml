@@ -189,7 +189,7 @@ jobs:
           main = replace_once(main, old_on_create, new_on_create, "MainActivity onCreate block")
 
           # Keep the home screen independent from package-catalog enumeration.
-          catalog_call = "            packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }\\n"
+          catalog_call = "            packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }\n"
           main = replace_once(main, catalog_call, "", "eager package catalog call")
           old_ready = """            withContext(Dispatchers.IO) { PythonRuntime.initialize(context, workspace) }
                       engineReady = true
@@ -241,11 +241,11 @@ jobs:
 
           properties = root / "gradle.properties"
           properties.write_text(
-              "org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g\\n"
-              "android.useAndroidX=true\\n"
-              "kotlin.code.style=official\\n"
-              "org.gradle.parallel=false\\n"
-              "org.gradle.workers.max=2\\n",
+              "org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g\n"
+              "android.useAndroidX=true\n"
+              "kotlin.code.style=official\n"
+              "org.gradle.parallel=false\n"
+              "org.gradle.workers.max=2\n",
               encoding="utf-8",
           )
 
