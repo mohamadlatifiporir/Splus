@@ -84,6 +84,9 @@ jobs:
         run: |
           set -euo pipefail
           ROOT="$RUNNER_TEMP/PyGo"
+          # Keep the same Android package ID for debug APKs; a .debug suffix creates a different app identity.
+          sed -i '/applicationIdSuffix/d' "$ROOT/app/build.gradle.kts"
+          grep -q 'applicationId = "ir.latifipor.raspberrypy"' "$ROOT/app/build.gradle.kts" || true
           sed -i 's/private data class PackageInfo/internal data class PackageInfo/' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
           sed -i 's/id("com.android.application") version "9.5.0"/id("com.android.application") version "8.13.2"/' "$ROOT/build.gradle.kts"
           sed -i 's/id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"/id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"/' "$ROOT/build.gradle.kts"
