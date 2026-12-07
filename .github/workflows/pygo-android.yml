@@ -190,7 +190,9 @@ jobs:
 
           # Keep the home screen independent from package-catalog enumeration.
           catalog_call = "            packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }\n"
-          main = replace_once(main, catalog_call, "", "eager package catalog call")
+          if catalog_call not in main:
+              raise SystemExit("Eager package catalog call was not found")
+          main = main.replace(catalog_call, "", 1)
           old_ready = """            withContext(Dispatchers.IO) { PythonRuntime.initialize(context, workspace) }
                       engineReady = true
                       val initialFile = File(workspace, "main.py")"""
