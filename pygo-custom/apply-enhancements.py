@@ -180,36 +180,36 @@ rep('''    var deleteTarget by remember { mutableStateOf<String?>(null) }
         }
     }
 ''','workspace folder state')
-rep('''                IconButton(onClick = onRefresh) { Icon(Icons.Filled.CheckCircle, contentDescription = "تازه‌سازی") }
-                IconButton(onClick = onNewFile) { Icon(Icons.Filled.Add, contentDescription = "فایل جدید") }
-''','''                IconButton(onClick = { storageTreePicker.launch(null) }) { Icon(Icons.Filled.FolderOpen, contentDescription = "انتخاب پوشه حافظه") }
-                IconButton(onClick = { showNewFolderDialog = true }) { Icon(Icons.Filled.CreateNewFolder, contentDescription = "پوشه جدید") }
-                IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = "تازه‌سازی") }
-                IconButton(onClick = onNewFile) { Icon(Icons.Filled.Add, contentDescription = "فایل جدید") }
+rep('''                IconButton(onClick = onRefresh) { Icon(Icons.Filled.CheckCircle, contentDescription = tr("تازه‌سازی", "Refresh")) }
+                IconButton(onClick = onNewFile) { Icon(Icons.Filled.Add, contentDescription = tr("فایل جدید", "New file")) }
+''','''                IconButton(onClick = { storageTreePicker.launch(null) }) { Icon(Icons.Filled.FolderOpen, contentDescription = tr("انتخاب پوشه حافظه", "Choose storage folder")) }
+                IconButton(onClick = { showNewFolderDialog = true }) { Icon(Icons.Filled.CreateNewFolder, contentDescription = tr("پوشه جدید", "New folder")) }
+                IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = tr("تازه‌سازی", "Refresh")) }
+                IconButton(onClick = onNewFile) { Icon(Icons.Filled.Add, contentDescription = tr("فایل جدید", "New file")) }
 ''','workspace folder button')
 rep('''    if (deleteTarget != null) {
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("حذف فایل") },
-            text = { Text("فایل ${deleteTarget} حذف شود؟") },
-            confirmButton = { TextButton(onClick = { deleteTarget?.let(onDelete); deleteTarget = null }) { Text("حذف") } },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("لغو") } }
+            title = { Text(tr("حذف فایل", "Delete file")) },
+            text = { Text(if (LocalEnglish.current) "Delete ${deleteTarget}?" else "فایل ${deleteTarget} حذف شود؟") },
+            confirmButton = { TextButton(onClick = { deleteTarget?.let(onDelete); deleteTarget = null }) { Text(tr("حذف", "Delete")) } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(tr("لغو", "Cancel")) } }
         )
     }
 ''','''    if (deleteTarget != null) {
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("حذف فایل") },
-            text = { Text("فایل ${deleteTarget} حذف شود؟") },
-            confirmButton = { TextButton(onClick = { deleteTarget?.let(onDelete); deleteTarget = null }) { Text("حذف") } },
-            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("لغو") } }
+            title = { Text(tr("حذف فایل", "Delete file")) },
+            text = { Text(if (LocalEnglish.current) "Delete ${deleteTarget}?" else "فایل ${deleteTarget} حذف شود؟") },
+            confirmButton = { TextButton(onClick = { deleteTarget?.let(onDelete); deleteTarget = null }) { Text(tr("حذف", "Delete")) } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(tr("لغو", "Cancel")) } }
         )
     }
     if (showNewFolderDialog) {
         AlertDialog(
             onDismissRequest = { showNewFolderDialog = false },
-            title = { Text("پوشه جدید") },
-            text = { OutlinedTextField(value = newFolderName, onValueChange = { newFolderName = it }, singleLine = true, label = { Text("نام پوشه") }) },
+            title = { Text(tr("پوشه جدید", "New folder")) },
+            text = { OutlinedTextField(value = newFolderName, onValueChange = { newFolderName = it }, singleLine = true, label = { Text(tr("نام پوشه", "Folder name")) }) },
             confirmButton = {
                 TextButton(onClick = {
                     val name = newFolderName.trim()
@@ -219,9 +219,9 @@ rep('''    if (deleteTarget != null) {
                         onRefresh()
                     }
                     showNewFolderDialog = false
-                }) { Text("ایجاد") }
+                }) { Text(tr("ایجاد", "Create")) }
             },
-            dismissButton = { TextButton(onClick = { showNewFolderDialog = false }) { Text("لغو") } }
+            dismissButton = { TextButton(onClick = { showNewFolderDialog = false }) { Text(tr("لغو", "Cancel")) } }
         )
     }
 ''','workspace folder dialog')
