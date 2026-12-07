@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Build PyGo 3.5.0 Material 3 Android app
+    name: Build PyGo 3.6.0 Material 3 Android app
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -77,7 +77,9 @@ jobs:
         run: |
           set -euo pipefail
           ROOT="$RUNNER_TEMP/PyGo"
-          mkdir -p "$ROOT/app/src/main/res/font" "$ROOT/app/src/main/res/drawable-nodpi"
+          mkdir -p "$ROOT/app/src/main/res/font" "$ROOT/app/src/main/res/drawable-nodpi" "$ROOT/app/src/main/assets"
+          curl -fsSL 'https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap' -H 'User-Agent: Mozilla/5.0' -o "$ROOT/app/src/main/assets/vazirmatn-google-fonts.css"
+          grep -q 'fonts.gstatic.com' "$ROOT/app/src/main/assets/vazirmatn-google-fonts.css"
           curl -fsSL 'https://fonts.gstatic.com/s/vazirmatn/v16/Dxx78j6PP2D_kU2muijPEe1n2vVbfJRklWgzOReZ72DF_QY.ttf' -o "$ROOT/app/src/main/res/font/vazirmatn_regular.ttf"
           curl -fsSL 'https://fonts.gstatic.com/s/vazirmatn/v16/Dxx78j6PP2D_kU2muijPEe1n2vVbfJRklVozOReZ72DF_QY.ttf' -o "$ROOT/app/src/main/res/font/vazirmatn_medium.ttf"
           curl -fsSL 'https://fonts.gstatic.com/s/vazirmatn/v16/Dxx78j6PP2D_kU2muijPEe1n2vVbfJRklY80OReZ72DF_QY.ttf' -o "$ROOT/app/src/main/res/font/vazirmatn_bold.ttf"
@@ -148,13 +150,13 @@ jobs:
               raise SystemExit("Could not remove debug application ID suffix")
           app, version_name_count = re.subn(
               r'versionName\s*=\s*"[^"]+"',
-              'versionName = "3.5.0"',
+              'versionName = "3.6.0"',
               app,
               count=1,
           )
           app, version_code_count = re.subn(
               r'versionCode\s*=\s*\d+',
-              'versionCode = 5',
+              'versionCode = 6',
               app,
               count=1,
           )
@@ -297,8 +299,8 @@ jobs:
 
           if 'applicationId = "ir.latifipor.raspberrypy"' not in app:
               raise SystemExit("Unexpected Android application ID")
-          if 'versionName = "3.5.0"' not in app or "versionCode = 5" not in app:
-              raise SystemExit("PyGo 3.5.0 app version validation failed")
+          if 'versionName = "3.6.0"' not in app or "versionCode = 6" not in app:
+              raise SystemExit("PyGo 3.6.0 app version validation failed")
           if "internal data class PackageInfo" not in main:
               raise SystemExit("PackageInfo visibility validation failed")
           if 'id("org.jetbrains.kotlin.android")' not in app:
@@ -330,7 +332,7 @@ jobs:
           unzip -t "$APK" >/dev/null
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | tee "$RUNNER_TEMP/pygo-badging.txt"
-          grep -q "package: name='ir.latifipor.raspberrypy' versionCode='5' versionName='3.5.0'" "$RUNNER_TEMP/pygo-badging.txt"
+          grep -q "package: name='ir.latifipor.raspberrypy' versionCode='6' versionName='3.6.0'" "$RUNNER_TEMP/pygo-badging.txt"
           grep -q "sdkVersion:" "$RUNNER_TEMP/pygo-badging.txt"
           grep "native-code:" "$RUNNER_TEMP/pygo-badging.txt"
           grep -q "arm64-v8a" "$RUNNER_TEMP/pygo-badging.txt"
@@ -457,15 +459,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RELEASE_TAG="pygo-v3.5.0"
+          RELEASE_TAG="pygo-v3.6.0"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Updating existing PyGo 3.5.0 release asset"
+            echo "Updating existing PyGo 3.6.0 release asset"
             gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.5.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            echo "Creating PyGo 3.5.0 Material 3 release"
+            echo "Creating PyGo 3.6.0 Material 3 release"
             gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.5.0.apk" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "PyGo 3.5.0 — Material 3 Complete" \
-              --notes "PyGo 3.5.0 — complete Persian Material 3 Python studio. Includes local CPython 3.11 via Chaquopy, code editor, local execution, terminal and REPL, pip package manager, private workspace file manager, light/dark theme, and user-initiated foreground script execution. Package, signature, embedded Python runtime, ABI metadata and emulator startup are verified before publishing."
+              --title "PyGo 3.6.0 — Material 3 Complete" \
+              --notes "PyGo 3.6.0 — complete Persian Material 3 Python studio. Includes local CPython 3.11 via Chaquopy, code editor, local execution, terminal and REPL, pip package manager, private workspace file manager, light/dark theme, and user-initiated foreground script execution. Package, signature, embedded Python runtime, ABI metadata and emulator startup are verified before publishing."
           fi
