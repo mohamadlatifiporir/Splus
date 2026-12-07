@@ -408,7 +408,7 @@ jobs:
       - name: Upload verified PyGo APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PyGo-3.5.0-verified-apk
+          name: PyGo-3.6.0-verified-apk
           path: ${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -462,12 +462,12 @@ jobs:
           RELEASE_TAG="pygo-v3.6.0"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Updating existing PyGo 3.6.0 release asset"
-            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.5.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.6.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
             echo "Creating PyGo 3.6.0 Material 3 release"
-            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.5.0.apk" \
+            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.6.0.apk" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "PyGo 3.6.0 — Material 3 Complete" \
-              --notes "PyGo 3.6.0 — complete Persian Material 3 Python studio. Includes local CPython 3.11 via Chaquopy, code editor, local execution, terminal and REPL, pip package manager, private workspace file manager, light/dark theme, and user-initiated foreground script execution. Package, signature, embedded Python runtime, ABI metadata and emulator startup are verified before publishing."
+              --notes "PyGo 3.6.0 — complete Persian Material 3 Python studio. Includes local CPython 3.11 via Chaquopy, code editor, local execution, terminal and REPL, pip package manager, workspace and user-selected storage folders, Google Fonts Vazirmatn typography, Liara-first PyPI mirror with PyPI/Chaquopy fallback, selectable themes, and user-initiated foreground script execution. Package, signature, embedded Python runtime, ABI metadata and emulator startup are verified before publishing."
           fi
