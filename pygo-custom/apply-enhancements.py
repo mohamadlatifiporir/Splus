@@ -17,7 +17,8 @@ rep('import androidx.compose.ui.platform.LocalContext\n','import androidx.compos
 rep('''    var darkMode by rememberSaveable { mutableStateOf(preferences.getBoolean("dark_mode", false)) }
 ''','''    var themeChoice by rememberSaveable { mutableStateOf(preferences.getString("theme_mode", if (preferences.getBoolean("dark_mode", false)) "dark" else "light") ?: "system") }
     var showThemePicker by rememberSaveable { mutableStateOf(false) }
-    val darkMode = when (themeChoice) { "dark" -> true; "system" -> isSystemInDarkTheme(); else -> false }
+    val systemDarkMode = isSystemInDarkTheme()
+    val darkMode = when (themeChoice) { "dark" -> true; "system" -> systemDarkMode; else -> false }
 ''','theme preference')
 s,n=re.subn(r'    val typography = Typography\(\)\.copy\([\s\S]*?\n    \)\n','    val typography = PyGoUiEnhancements.typography\n',s,count=1)
 if n!=1: raise SystemExit(f'typography block expected 1, found {n}')
@@ -43,7 +44,7 @@ rep('''                onRequestBackgroundPermission = onRequestBackgroundPermis
                 selected = themeChoice, english = english,
                 onSelect = { choice ->
                     themeChoice = choice
-                    val selectedDark = when (choice) { "dark" -> true; "system" -> isSystemInDarkTheme(); else -> false }
+                    val selectedDark = when (choice) { "dark" -> true; "system" -> systemDarkMode; else -> false }
                     preferences.edit().putString("theme_mode", choice).putBoolean("dark_mode", selectedDark).apply()
                     showThemePicker = false
                 },
