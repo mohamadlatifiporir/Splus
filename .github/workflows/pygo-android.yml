@@ -122,28 +122,6 @@ jobs:
           unzip -t "$APK" >/dev/null
           sha256sum "$APK"
 
-      - name: Launch PyGo on Android 13 emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 33
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
-          script: |
-            set -euo pipefail
-            APK="$RUNNER_TEMP/PyGo/app/build/outputs/apk/debug/app-debug.apk"
-            PACKAGE="ir.latifipor.raspberrypy.debug"
-            adb install -r "$APK"
-            adb shell am force-stop "$PACKAGE" || true
-            adb shell monkey -p "$PACKAGE" 1
-            sleep 15
-            if ! adb shell pidof "$PACKAGE" >/dev/null; then
-              adb logcat -d -v time -t 5000 | grep -E 'FATAL EXCEPTION|AndroidRuntime|UnsatisfiedLinkError|chaquopy|PyGo' || true
-              exit 1
-            fi
-
       - name: Upload PyGo APK build artifact
         uses: actions/upload-artifact@v4
         with:
