@@ -167,6 +167,55 @@ for old,new,label in [
 ]:
     if old not in s: raise SystemExit(label+' anchor missing')
     s=s.replace(old,new,1)
+# Add a compact new-folder action in the PyGo workspace root.
+rep('''    var deleteTarget by remember { mutableStateOf<String?>(null) }
+''','''    var deleteTarget by remember { mutableStateOf<String?>(null) }
+    var showNewFolderDialog by remember { mutableStateOf(false) }
+    var newFolderName by rememberSaveable { mutableStateOf("NewFolder") }
+''','workspace folder state')
+rep('''                IconButton(onClick = onRefresh) { Icon(Icons.Filled.CheckCircle, contentDescription = "تازه‌سازی") }
+                IconButton(onClick = onNewFile) { Icon(Icons.Filled.Add, contentDescription = "فایل جدید") }
+''','''                IconButton(onClick = { showNewFolderDialog = true }) { Icon(Icons.Filled.CreateNewFolder, contentDescription = "پوشه جدید") }
+                IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = "تازه‌سازی") }
+                IconButton(onClick = onNewFile) { Icon(Icons.Filled.Add, contentDescription = "فایل جدید") }
+''','workspace folder button')
+rep('''    if (deleteTarget != null) {
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("حذف فایل") },
+            text = { Text("فایل ${deleteTarget} حذف شود؟") },
+            confirmButton = { TextButton(onClick = { deleteTarget?.let(onDelete); deleteTarget = null }) { Text("حذف") } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("لغو") } }
+        )
+    }
+''','''    if (deleteTarget != null) {
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("حذف فایل") },
+            text = { Text("فایل ${deleteTarget} حذف شود؟") },
+            confirmButton = { TextButton(onClick = { deleteTarget?.let(onDelete); deleteTarget = null }) { Text("حذف") } },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("لغو") } }
+        )
+    }
+    if (showNewFolderDialog) {
+        AlertDialog(
+            onDismissRequest = { showNewFolderDialog = false },
+            title = { Text("پوشه جدید") },
+            text = { OutlinedTextField(value = newFolderName, onValueChange = { newFolderName = it }, singleLine = true, label = { Text("نام پوشه") }) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = newFolderName.trim()
+                    if (name.isNotBlank() && name !in listOf(".", "..") && !name.contains("/") && !name.contains("\\\\")) {
+                        File(workspace, name).mkdirs()
+                        onRefresh()
+                    }
+                    showNewFolderDialog = false
+                }) { Text("ایجاد") }
+            },
+            dismissButton = { TextButton(onClick = { showNewFolderDialog = false }) { Text("لغو") } }
+        )
+    }
+''','workspace folder dialog')
 p.write_text(s,encoding='utf-8')
 sp=root/'app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt'
 svc=sp.read_text(encoding='utf-8')
