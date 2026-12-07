@@ -43,6 +43,20 @@ jobs:
           grep -q 'PyGoApp' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
 
 
+      - name: Apply PyGo Material 3 enhancements
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/PyGo"
+          TARGET="$ROOT/app/src/main/java/ir/latifipor/raspberrypy"
+          mkdir -p "$TARGET"
+          cp pygo-custom/overrides/PyGoEnhancements.kt "$TARGET/PyGoEnhancements.kt"
+          python pygo-custom/apply-enhancements.py "$ROOT"
+          test -s "$ROOT/app/src/main/res/font/vazirmatn_regular.ttf"
+          test -s "$TARGET/PyGoEnhancements.kt"
+          grep -q 'PythonSyntaxTransformation()' "$TARGET/MainActivity.kt"
+          grep -q 'onOpenExternalFile' "$TARGET/MainActivity.kt"
+
       - name: Print Android startup source for crash analysis
         shell: bash
         run: |
