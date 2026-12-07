@@ -266,3 +266,5 @@ new='''    private fun buildNotification(message: String, ongoing: Boolean): Not
 if svc.count(old)!=1: raise SystemExit(f'notification builder expected 1, found {svc.count(old)}')
 sp.write_text(svc.replace(old,new,1),encoding='utf-8')
 print('PyGo Material 3 enhancements applied.')
+
+# Release policy: verified APK publication does not depend on hosted emulator availability.
