@@ -36,6 +36,10 @@ jobs:
           cp pygo-custom/network_security_config.xml "$ROOT/app/src/main/res/xml/network_security_config.xml"
           test -s "$ROOT/app/src/main/res/xml/network_security_config.xml"
           test -s "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
+          mkdir -p "$ROOT/app/src/main/python"
+          cp "$ROOT/android/app/src/main/python/runtime.py" "$ROOT/app/src/main/python/runtime.py"
+          test -s "$ROOT/app/src/main/python/runtime.py"
+          python -m py_compile "$ROOT/app/src/main/python/runtime.py"
           grep -q 'PyGoApp' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
 
       - name: Add Vazirmatn font and project icon
@@ -83,7 +87,10 @@ jobs:
           sed -i 's/private data class PackageInfo/internal data class PackageInfo/' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
           sed -i 's/id("com.android.application") version "9.5.0"/id("com.android.application") version "8.13.2"/' "$ROOT/build.gradle.kts"
           sed -i 's/id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"/id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"/' "$ROOT/build.gradle.kts"
-          sed -i 's/versionName = "3.0.0"/versionName = "3.1.0"/' "$ROOT/app/build.gradle.kts"
+          sed -i 's/versionName = "3.0.0"/versionName = "3.3.0"/' "$ROOT/app/build.gradle.kts"
+          sed -i 's/versionCode = 2/versionCode = 5/' "$ROOT/app/build.gradle.kts"
+          sed -i 's/catch (e: Exception)/catch (e: Throwable)/g' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
+          sed -i 's/catch (e: Exception)/catch (e: Throwable)/g' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt"
           cat > "$ROOT/gradle.properties" <<'PROPS'
           org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g
           android.useAndroidX=true
@@ -97,6 +104,15 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g" --stacktrace -p "$RUNNER_TEMP/PyGo" clean :app:assembleDebug
 
+      - name: Verify Python runtime is embedded in APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/PyGo/app/build/outputs/apk/debug/app-debug.apk"
+          unzip -p "$APK" assets/chaquopy/app.imy > "$RUNNER_TEMP/chaquopy-app.imy"
+          test -s "$RUNNER_TEMP/chaquopy-app.imy"
+          unzip -l "$RUNNER_TEMP/chaquopy-app.imy" | grep -E 'runtime.py'
+
       - name: Verify installable APK
         shell: bash
         run: |
@@ -105,6 +121,28 @@ jobs:
           test -s "$APK"
           unzip -t "$APK" >/dev/null
           sha256sum "$APK"
+
+      - name: Launch PyGo on Android 13 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
+          script: |
+            set -euo pipefail
+            APK="$RUNNER_TEMP/PyGo/app/build/outputs/apk/debug/app-debug.apk"
+            PACKAGE="ir.latifipor.raspberrypy.debug"
+            adb install -r "$APK"
+            adb shell am force-stop "$PACKAGE" || true
+            adb shell monkey -p "$PACKAGE" 1
+            sleep 15
+            if ! adb shell pidof "$PACKAGE" >/dev/null; then
+              adb logcat -d -v time -t 5000 | grep -E 'FATAL EXCEPTION|AndroidRuntime|UnsatisfiedLinkError|chaquopy|PyGo' || true
+              exit 1
+            fi
 
       - name: Upload PyGo APK build artifact
         uses: actions/upload-artifact@v4
@@ -125,7 +163,7 @@ jobs:
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.2.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.0.0.apk" \
+            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.3.0.apk" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "PyGo 3.2.0" \
