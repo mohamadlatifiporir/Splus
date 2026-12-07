@@ -177,7 +177,7 @@ jobs:
                   } catch (failure: Throwable) {
                       android.util.Log.e("PyGoStartup", "Unable to compose main screen", failure)
                       val fallback = android.widget.TextView(this).apply {
-                          text = "PyGo could not load its interface.\\\\n\\\\n\${failure.javaClass.simpleName}: \${failure.message ?: "Unknown error"}"
+                          text = "PyGo could not load its interface.\\n\\n" + failure.javaClass.simpleName + ": " + (failure.message ?: "Unknown error")
                           textSize = 16f
                           setTextColor(android.graphics.Color.DKGRAY)
                           setPadding(32, 48, 32, 32)
