@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Build PyGo 3.2.0 Android app
+    name: Build PyGo 3.4.0 Android app
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -87,7 +87,8 @@ jobs:
           sed -i 's/private data class PackageInfo/internal data class PackageInfo/' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
           sed -i 's/id("com.android.application") version "9.5.0"/id("com.android.application") version "8.13.2"/' "$ROOT/build.gradle.kts"
           sed -i 's/id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"/id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"/' "$ROOT/build.gradle.kts"
-          sed -i 's/versionName = "3.0.0"/versionName = "3.3.0"/' "$ROOT/app/build.gradle.kts"
+          sed -i 's/versionName = "3.0.0"/versionName = "3.4.0"/' "$ROOT/app/build.gradle.kts"
+          sed -i 's/versionCode = 5/versionCode = 6/' "$ROOT/app/build.gradle.kts"
           sed -i 's/versionCode = 2/versionCode = 5/' "$ROOT/app/build.gradle.kts"
           sed -i 's/catch (e: Exception)/catch (e: Throwable)/g' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
           sed -i 's/catch (e: Exception)/catch (e: Throwable)/g' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt"
@@ -99,6 +100,36 @@ jobs:
           org.gradle.workers.max=2
           PROPS
           grep -q 'internal data class PackageInfo' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
+          MAIN="$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
+          sed -i '/LaunchedEffect(Unit) {/a\        delay(400)' "$MAIN"
+          python - "$MAIN" <<'PY'
+          from pathlib import Path
+          import sys
+          p = Path(sys.argv[1])
+          s = p.read_text()
+          old = """        super.onCreate(savedInstanceState)
+                  setContent { PyGoApp(onRequestBackgroundPermission = ::requestBackgroundNotificationPermission) }
+              }"""
+          new = """        super.onCreate(savedInstanceState)
+                  window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.rgb(255, 247, 252)))
+                  try {
+                      setContent { PyGoApp(onRequestBackgroundPermission = ::requestBackgroundNotificationPermission) }
+                  } catch (failure: Throwable) {
+                      android.util.Log.e("PyGoStartup", "Unable to compose main screen", failure)
+                      val fallback = android.widget.TextView(this).apply {
+                          text = "PyGo could not load its interface.\\n\\n${failure.javaClass.simpleName}: ${failure.message ?: "Unknown error"}"
+                          textSize = 16f
+                          setTextColor(android.graphics.Color.DKGRAY)
+                          setPadding(32, 48, 32, 32)
+                          setBackgroundColor(android.graphics.Color.rgb(255, 247, 252))
+                      }
+                      setContentView(fallback)
+                  }
+              }"""
+          if old not in s:
+              raise SystemExit("MainActivity onCreate anchor mismatch")
+          p.write_text(s.replace(old, new, 1))
+          PY
           cat "$ROOT/gradle.properties"
 
       - name: Build debug APK
@@ -125,7 +156,7 @@ jobs:
       - name: Upload PyGo APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PyGo-3.2.0-debug-apk
+          name: PyGo-3.4.0-debug-apk
           path: ${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -137,13 +168,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RELEASE_TAG="pygo-v3.2.0"
+          RELEASE_TAG="pygo-v3.4.0"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.2.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.4.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.3.0.apk" \
+            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.4.0.apk" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "PyGo 3.2.0" \
+              --title "PyGo 3.4.0" \
               --notes "PyGo standalone Android Python environment. Includes the Vazirmatn font, Persian/English UI, Material 3-inspired lilac and pink design, local Python 3.11 runtime, editor, terminal, pip package manager, workspace files, and background execution."
           fi
