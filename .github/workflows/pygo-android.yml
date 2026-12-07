@@ -187,6 +187,51 @@ jobs:
                   }
               }"""
           main = replace_once(main, old_on_create, new_on_create, "MainActivity onCreate block")
+
+          # Keep the home screen independent from package-catalog enumeration.
+          catalog_call = "            packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }\\n"
+          main = replace_once(main, catalog_call, "", "eager package catalog call")
+          old_ready = """            withContext(Dispatchers.IO) { PythonRuntime.initialize(context, workspace) }
+                      engineReady = true
+                      val initialFile = File(workspace, "main.py")"""
+          new_ready = """            withContext(Dispatchers.IO) { PythonRuntime.initialize(context, workspace) }
+                      val initialFile = File(workspace, "main.py")"""
+          main = replace_once(main, old_ready, new_ready, "engine-ready startup block")
+          old_files = """            files = listPythonFiles(workspace)
+                      val previousRun = File(context.filesDir, "last-background-run.json")"""
+          new_files = """            files = listPythonFiles(workspace)
+                      engineReady = true
+                      val previousRun = File(context.filesDir, "last-background-run.json")"""
+          main = replace_once(main, old_files, new_files, "workspace ready block")
+          old_catalog_state = """    var packageCatalog by remember { mutableStateOf(emptyList<PackageInfo>()) }
+                      val snackbars"""
+          new_catalog_state = """    var packageCatalog by remember { mutableStateOf(emptyList<PackageInfo>()) }
+                      var packageCatalogLoaded by remember { mutableStateOf(false) }
+                      val snackbars"""
+          main = replace_once(main, old_catalog_state, new_catalog_state, "package catalog state")
+          old_nav = """                        onClick = { tab = item; if (item == AppTab.FILES) files = listPythonFiles(workspace) },"""
+          new_nav = """                        onClick = {
+                                  tab = item
+                                  if (item == AppTab.FILES) files = listPythonFiles(workspace)
+                                  if (item == AppTab.PACKAGES && engineReady && !packageCatalogLoaded) {
+                                      scope.launch {
+                                          try {
+                                              packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }
+                                              packageCatalogLoaded = true
+                                          } catch (failure: Throwable) {
+                                              android.util.Log.e("PyGoStartup", "Package catalog loading failed", failure)
+                                              snackbars.showSnackbar(failure.javaClass.simpleName + ": " + (failure.message ?: "Package list unavailable"))
+                                          }
+                                      }
+                                  }
+                              },"""
+          main = replace_once(main, old_nav, new_nav, "navigation item click handler")
+          old_install_refresh = """            packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }
+                      snackbars.showSnackbar"""
+          new_install_refresh = """            packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }
+                      packageCatalogLoaded = true
+                      snackbars.showSnackbar"""
+          main = replace_once(main, old_install_refresh, new_install_refresh, "post-install package catalog refresh")
           main_path.write_text(main)
 
           service_path = root / "app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt"
