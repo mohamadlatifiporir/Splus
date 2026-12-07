@@ -161,12 +161,6 @@ if runtime.count(old_pip) != 1:
     raise SystemExit(f"Liara pip mirror patch expected 1 match, found {runtime.count(old_pip)}")
 runtime_path.write_text(runtime.replace(old_pip, new_pip, 1), encoding='utf-8')
 # Add Android's Storage Access Framework helper for user-selected folders.
-for old,new,label in [
-    ('import android.content.Intent\\n','import android.content.Intent\\nimport android.net.Uri\\n','Uri import'),
-    ('import androidx.activity.compose.rememberLauncherForActivityResult\\n','import androidx.activity.compose.rememberLauncherForActivityResult\\nimport androidx.documentfile.provider.DocumentFile\\n','DocumentFile import')
-]:
-    if old not in s: raise SystemExit(label+' anchor missing')
-    s=s.replace(old,new,1)
 # Add a compact new-folder action in the PyGo workspace root.
 rep('''    var deleteTarget by remember { mutableStateOf<String?>(null) }
 ''','''    var deleteTarget by remember { mutableStateOf<String?>(null) }
