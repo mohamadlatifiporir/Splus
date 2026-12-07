@@ -346,6 +346,7 @@ jobs:
 
 
       - name: Upload PyGo APK build artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: PyGo-3.5.0-Material3-debug-apk
