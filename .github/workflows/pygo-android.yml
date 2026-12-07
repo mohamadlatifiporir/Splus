@@ -42,6 +42,21 @@ jobs:
           python -m py_compile "$ROOT/app/src/main/python/runtime.py"
           grep -q 'PyGoApp' "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
 
+
+      - name: Print Android startup source for crash analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/PyGo"
+          echo "===== MAIN ACTIVITY SOURCE ====="
+          nl -ba "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt" | sed -n '1,520p'
+          echo "===== PYTHON SERVICE SOURCE ====="
+          nl -ba "$ROOT/app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt" | sed -n '1,260p'
+          echo "===== MANIFEST ====="
+          nl -ba "$ROOT/app/src/main/AndroidManifest.xml" | sed -n '1,240p'
+          echo "===== APP GRADLE CONFIG ====="
+          nl -ba "$ROOT/app/build.gradle.kts" | sed -n '1,260p'
+
       - name: Add Vazirmatn font and project icon
         shell: bash
         run: |
@@ -168,6 +183,28 @@ jobs:
           grep -q "sdkVersion:" "$RUNNER_TEMP/pygo-badging.txt"
           grep "native-code:" "$RUNNER_TEMP/pygo-badging.txt"
           sha256sum "$APK"
+
+
+      - name: Launch app in Android emulator and capture crash logs
+        uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            APK="$RUNNER_TEMP/PyGo/app/build/outputs/apk/debug/app-debug.apk"
+            adb logcat -c
+            adb install -r "$APK"
+            adb shell am force-stop ir.latifipor.raspberrypy
+            adb shell monkey -p ir.latifipor.raspberrypy 1
+            sleep 25
+            echo "===== APP PROCESS ====="
+            adb shell pidof ir.latifipor.raspberrypy || true
+            echo "===== STARTUP CRASH LOGS ====="
+            adb logcat -d -v threadtime | grep -E -i 'FATAL EXCEPTION|AndroidRuntime|PyGoStartup|Chaquopy|UnsatisfiedLinkError|Fatal signal|Process: ir.latifipor.raspberrypy|ir.latifipor.raspberrypy' | tail -n 260 || true
 
       - name: Upload PyGo APK build artifact
         uses: actions/upload-artifact@v4
