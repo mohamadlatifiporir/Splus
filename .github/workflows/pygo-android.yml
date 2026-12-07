@@ -342,6 +342,7 @@ jobs:
 
 
       - name: Verify Kotlin launcher and service classes are present in APK DEX
+        id: verify_apk
         shell: bash
         run: |
           set -euo pipefail
