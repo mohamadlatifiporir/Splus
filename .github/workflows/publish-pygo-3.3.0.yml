@@ -1,0 +1,51 @@
+name: Publish PyGo 3.3.0 fixed APK
+
+on:
+  push:
+    branches:
+      - build/raspberrypy-apk
+    paths:
+      - .github/workflows/publish-pygo-3.3.0.yml
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified PyGo APK build
+        uses: actions/download-artifact@v4
+        with:
+          name: PyGo-3.2.0-debug-apk
+          run-id: 47800080848
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/pygo
+
+      - name: Validate APK and embedded runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find "$RUNNER_TEMP/pygo" -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          test -s "$APK"
+          unzip -t "$APK" >/dev/null
+          unzip -p "$APK" assets/chaquopy/app.imy > "$RUNNER_TEMP/app.imy"
+          unzip -l "$RUNNER_TEMP/app.imy" | grep -E 'runtime.py'
+          sha256sum "$APK"
+
+      - name: Publish fixed APK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_DIR: ${{ runner.temp }}/pygo
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find "$APK_DIR" -type f -name '*.apk' -print -quit)"
+          gh release create pygo-v3.3.0 "$APK#PyGo-3.3.0.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "PyGo 3.3.0 — startup fix" \
+            --notes "Fixes the missing embedded Python runtime module. The APK now includes runtime.py in Chaquopy app.imy, verified during the build. Python runtime initialization errors are caught and surfaced in the app."
