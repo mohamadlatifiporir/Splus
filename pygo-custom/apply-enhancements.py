@@ -10,7 +10,7 @@ def rep(old,new,label):
  s=s.replace(old,new,1)
 rep('import android.content.Intent\n','import android.content.Intent\nimport android.provider.OpenableColumns\n','OpenableColumns')
 rep('import androidx.activity.compose.setContent\n','import androidx.activity.compose.setContent\nimport androidx.activity.compose.rememberLauncherForActivityResult\nimport androidx.documentfile.provider.DocumentFile\n','activity result launcher')
-rep('import androidx.compose.material.icons.filled.PlayArrow\n','import androidx.compose.material.icons.filled.PlayArrow\nimport androidx.compose.material.icons.filled.Palette\nimport androidx.compose.material.icons.filled.FileOpen\n','icons')
+rep('import androidx.compose.material.icons.filled.PlayArrow\n','import androidx.compose.material.icons.filled.PlayArrow\nimport androidx.compose.material.icons.filled.Palette\nimport androidx.compose.material.icons.filled.FileOpen\nimport androidx.compose.material.icons.filled.FolderOpen\nimport androidx.compose.material.icons.filled.CreateNewFolder\nimport androidx.compose.material.icons.filled.Refresh\n','icons')
 rep('import androidx.compose.material3.NavigationBarItem\n','import androidx.compose.material3.NavigationBarItem\nimport androidx.compose.material3.RadioButton\n','RadioButton')
 rep('import androidx.compose.material3.darkColorScheme\n','import androidx.compose.material3.darkColorScheme\nimport androidx.compose.material3.dynamicDarkColorScheme\nimport androidx.compose.material3.dynamicLightColorScheme\n','dynamic color imports')
 rep('import androidx.compose.ui.platform.LocalContext\n','import androidx.compose.ui.platform.LocalContext\nimport androidx.compose.foundation.isSystemInDarkTheme\n','system theme')
