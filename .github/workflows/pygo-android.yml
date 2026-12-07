@@ -91,7 +91,7 @@ jobs:
       - name: Install Android SDK 36
         run: sdkmanager --install 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
 
-      - name: Set up Gradle 9.6.0
+      - name: Set up Gradle 8.13 (AGP 8.13.2)
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
@@ -140,6 +140,20 @@ jobs:
               raise SystemExit(
                   f"Could not pin app version: name={version_name_count}, code={version_code_count}"
               )
+
+          # Include x86_64 so the APK can be installed and smoke-tested on
+          # GitHub's x86_64 Android emulator, while retaining both ARM ABIs.
+          abi_pattern = r'abiFilters\\s*\\+=\\s*listOf\\(([^)]*)\\)'
+          abi_matches = list(re.finditer(abi_pattern, app))
+          if len(abi_matches) != 1:
+              raise SystemExit(f"Expected exactly one ABI filter list, found {len(abi_matches)}")
+          abi_match = abi_matches[0]
+          abi_values = re.findall(r'"([^"]+)"', abi_match.group(1))
+          for abi in ("arm64-v8a", "armeabi-v7a", "x86_64"):
+              if abi not in abi_values:
+                  abi_values.append(abi)
+          replacement = "abiFilters += listOf(" + ", ".join(f'"{abi}"' for abi in abi_values) + ")"
+          app = app[:abi_match.start()] + replacement + app[abi_match.end():]
           app_gradle.write_text(app)
 
           root_gradle = root / "build.gradle.kts"
@@ -285,6 +299,9 @@ jobs:
           grep -q "package: name='ir.latifipor.raspberrypy' versionCode='5' versionName='3.5.0'" "$RUNNER_TEMP/pygo-badging.txt"
           grep -q "sdkVersion:" "$RUNNER_TEMP/pygo-badging.txt"
           grep "native-code:" "$RUNNER_TEMP/pygo-badging.txt"
+          grep -q "arm64-v8a" "$RUNNER_TEMP/pygo-badging.txt"
+          grep -q "armeabi-v7a" "$RUNNER_TEMP/pygo-badging.txt"
+          grep -q "x86_64" "$RUNNER_TEMP/pygo-badging.txt"
           sha256sum "$APK"
 
 
@@ -322,7 +339,7 @@ jobs:
           set -euo pipefail
           RELEASE_TAG="pygo-v3.5.0"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Updating existing PyGo 1.0.0 release asset"
+            echo "Updating existing PyGo 3.5.0 release asset"
             gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.5.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
             echo "Creating PyGo 3.5.0 Material 3 release"
