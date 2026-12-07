@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build:
-    name: Build PyGo 1.0.0 Android app
+    name: Build PyGo 3.5.0 Material 3 Android app
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -126,13 +126,13 @@ jobs:
               raise SystemExit("Could not remove debug application ID suffix")
           app, version_name_count = re.subn(
               r'versionName\s*=\s*"[^"]+"',
-              'versionName = "1.0.0"',
+              'versionName = "3.5.0"',
               app,
               count=1,
           )
           app, version_code_count = re.subn(
               r'versionCode\s*=\s*\d+',
-              'versionCode = 1',
+              'versionCode = 5',
               app,
               count=1,
           )
@@ -253,8 +253,8 @@ jobs:
 
           if 'applicationId = "ir.latifipor.raspberrypy"' not in app:
               raise SystemExit("Unexpected Android application ID")
-          if 'versionName = "1.0.0"' not in app or "versionCode = 1" not in app:
-              raise SystemExit("App version validation failed")
+          if 'versionName = "3.5.0"' not in app or "versionCode = 5" not in app:
+              raise SystemExit("PyGo 3.5.0 app version validation failed")
           if "internal data class PackageInfo" not in main:
               raise SystemExit("PackageInfo visibility validation failed")
           print("PyGo Gradle and Kotlin startup preparation completed.")
@@ -282,7 +282,7 @@ jobs:
           unzip -t "$APK" >/dev/null
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | tee "$RUNNER_TEMP/pygo-badging.txt"
-          grep -q "package: name='ir.latifipor.raspberrypy' versionCode='1' versionName='1.0.0'" "$RUNNER_TEMP/pygo-badging.txt"
+          grep -q "package: name='ir.latifipor.raspberrypy' versionCode='5' versionName='3.5.0'" "$RUNNER_TEMP/pygo-badging.txt"
           grep -q "sdkVersion:" "$RUNNER_TEMP/pygo-badging.txt"
           grep "native-code:" "$RUNNER_TEMP/pygo-badging.txt"
           sha256sum "$APK"
@@ -306,7 +306,7 @@ jobs:
       - name: Upload PyGo APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PyGo-1.0.0-debug-apk
+          name: PyGo-3.5.0-Material3-debug-apk
           path: |
             ${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk
             ${{ runner.temp }}/pygo-startup.png
@@ -320,15 +320,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RELEASE_TAG="pygo-v1"
+          RELEASE_TAG="pygo-v3.5.0"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Updating existing PyGo 1.0.0 release asset"
-            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-1.0.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.5.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            echo "Creating PyGo 1.0.0 release"
-            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-1.0.0.apk" \
+            echo "Creating PyGo 3.5.0 Material 3 release"
+            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.5.0.apk" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "PyGo 1.0.0" \
-              --notes "PyGo Android Python environment. Fixed versionName 1.0.0 and versionCode 1. Package, signature, embedded Python runtime and ABI metadata are verified before publishing."
+              --title "PyGo 3.5.0 — Material 3 Complete" \
+              --notes "PyGo 3.5.0 — complete Persian Material 3 Python studio. Includes local CPython 3.11 via Chaquopy, code editor, local execution, terminal and REPL, pip package manager, private workspace file manager, light/dark theme, and user-initiated foreground script execution. Package, signature, embedded Python runtime, ABI metadata and emulator startup are verified before publishing."
           fi
