@@ -93,12 +93,9 @@ rep('''            IconButton(onClick = onOpenFiles) { Icon(Icons.Filled.Folder,
                 IconButton(onClick = onOpenFiles) { Icon(Icons.Filled.Folder, contentDescription = tr("فایل‌های PyGo", "PyGo files")) }
             }
 ''','external file button')
-rep('''                         textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp, color = Color(0xFFEAE4F2)),
-                         placeholder = { Text("# write your Python code...", color = Color(0xFF9A8FA4), fontFamily = FontFamily.Monospace) },
-''','''                         textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = Color(0xFFEAE4F2)),
-                         visualTransformation = PythonSyntaxTransformation(),
-                         placeholder = { Text("# write your Python code...", color = Color(0xFF9A8FA4), fontFamily = FontFamily.Monospace) },
-''','syntax highlighting')
+rep('textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp, color = Color(0xFFEAE4F2)),',
+    'textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = Color(0xFFEAE4F2)),\n                         visualTransformation = PythonSyntaxTransformation(),',
+    'syntax highlighting')'syntax highlighting')
 s += '''
 
 @Composable
