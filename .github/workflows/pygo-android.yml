@@ -115,6 +115,15 @@ jobs:
 
           app_gradle = root / "app/build.gradle.kts"
           app = app_gradle.read_text()
+          if 'id("org.jetbrains.kotlin.android")' not in app:
+              app, kotlin_android_count = re.subn(
+                  r'(?m)^(\s*id\("com\.android\.application"\)\s*\n)',
+                  r'\1    id("org.jetbrains.kotlin.android")\n',
+                  app,
+                  count=1,
+              )
+              if kotlin_android_count != 1:
+                  raise SystemExit("Could not add the Kotlin Android plugin to the app module")
           app, suffix_count = re.subn(
               r'^\s*applicationIdSuffix\s*=\s*"[^"]+"\s*\n',
               '',
@@ -170,6 +179,14 @@ jobs:
               'id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"',
               "Kotlin Compose plugin version",
           )
+          build, kotlin_root_count = re.subn(
+              r'(?m)^(\s*id\("org\.jetbrains\.kotlin\.plugin\.compose"\)\s+version\s+"2\.2\.21")(?:\s+apply\s+false)?\s*$',
+              r'\1 apply false\n    id("org.jetbrains.kotlin.android") version "2.2.21" apply false',
+              build,
+              count=1,
+          )
+          if kotlin_root_count != 1:
+              raise SystemExit("Could not declare Kotlin Android plugin in the root build")
           root_gradle.write_text(build)
 
           main_path = root / "app/src/main/java/ir/latifipor/raspberrypy/MainActivity.kt"
@@ -271,6 +288,10 @@ jobs:
               raise SystemExit("PyGo 3.5.0 app version validation failed")
           if "internal data class PackageInfo" not in main:
               raise SystemExit("PackageInfo visibility validation failed")
+          if 'id("org.jetbrains.kotlin.android")' not in app:
+              raise SystemExit("Kotlin Android app plugin validation failed")
+          if 'id("org.jetbrains.kotlin.android") version "2.2.21" apply false' not in build:
+              raise SystemExit("Kotlin Android root plugin validation failed")
           print("PyGo Gradle and Kotlin startup preparation completed.")
           PY
           cat "$ROOT/gradle.properties"
@@ -312,6 +333,70 @@ jobs:
           path: ${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Verify Kotlin launcher and service classes are present in APK DEX
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - "$RUNNER_TEMP/PyGo/app/build/outputs/apk/debug/app-debug.apk" <<'PY'
+          import struct
+          import sys
+          import zipfile
+          expected = {
+              "Lir/latifipor/raspberrypy/MainActivity;",
+              "Lir/latifipor/raspberrypy/PythonRunnerService;",
+          }
+          def read_uleb128(data, offset):
+              value = shift = 0
+              while True:
+                  if offset >= len(data):
+                      raise ValueError("Truncated DEX ULEB128")
+                  byte = data[offset]
+                  offset += 1
+                  value |= (byte & 0x7f) << shift
+                  if byte < 0x80:
+                      return value, offset
+                  shift += 7
+                  if shift > 35:
+                      raise ValueError("Invalid DEX ULEB128")
+          def classes_from_dex(data):
+              if len(data) < 112 or not data.startswith(b"dex\\n"):
+                  raise ValueError("Invalid DEX file")
+              string_count, string_offset = struct.unpack_from("<II", data, 56)
+              type_count, type_offset = struct.unpack_from("<II", data, 64)
+              class_count, class_offset = struct.unpack_from("<II", data, 96)
+              strings = []
+              for i in range(string_count):
+                  item_offset = struct.unpack_from("<I", data, string_offset + i * 4)[0]
+                  _, cursor = read_uleb128(data, item_offset)
+                  end = data.find(b"\\0", cursor)
+                  if end < 0:
+                      raise ValueError("Unterminated DEX string")
+                  strings.append(data[cursor:end].decode("utf-8", "replace"))
+              descriptors = [
+                  struct.unpack_from("<I", data, type_offset + i * 4)[0]
+                  for i in range(type_count)
+              ]
+              found = set()
+              for i in range(class_count):
+                  class_index = struct.unpack_from("<I", data, class_offset + i * 32)[0]
+                  found.add(strings[descriptors[class_index]])
+              return found
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              names = sorted(
+                  n for n in archive.namelist()
+                  if n == "classes.dex" or (n.startswith("classes") and n.endswith(".dex"))
+              )
+              if not names:
+                  raise SystemExit("APK contains no DEX bytecode")
+              actual = set()
+              for name in names:
+                  actual.update(classes_from_dex(archive.read(name)))
+          missing = expected - actual
+          if missing:
+              raise SystemExit("APK is missing required Kotlin classes: " + ", ".join(sorted(missing)))
+          print("Verified: MainActivity and PythonRunnerService are inside the APK DEX files.")
+          PY
 
       - name: Launch app in Android emulator and capture crash logs
         uses: reactivecircus/android-emulator-runner@v2
