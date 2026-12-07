@@ -95,7 +95,7 @@ rep('''            IconButton(onClick = onOpenFiles) { Icon(Icons.Filled.Folder,
 ''','external file button')
 rep('textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp, color = Color(0xFFEAE4F2)),',
     'textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = Color(0xFFEAE4F2)),\n                         visualTransformation = PythonSyntaxTransformation(),',
-    'syntax highlighting')'syntax highlighting')
+    'syntax highlighting')
 s += '''
 
 @Composable
