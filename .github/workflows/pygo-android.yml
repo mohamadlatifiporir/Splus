@@ -326,14 +326,6 @@ jobs:
           sha256sum "$APK"
 
 
-      - name: Upload verified PyGo APK build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: PyGo-3.5.0-verified-apk
-          path: ${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Verify Kotlin launcher and service classes are present in APK DEX
         shell: bash
         run: |
@@ -360,7 +352,7 @@ jobs:
                   if shift > 35:
                       raise ValueError("Invalid DEX ULEB128")
           def classes_from_dex(data):
-              if len(data) < 112 or not data.startswith(b"dex\\n"):
+              if len(data) < 112 or data[:4] != bytes([100, 101, 120, 10]):
                   raise ValueError("Invalid DEX file")
               string_count, string_offset = struct.unpack_from("<II", data, 56)
               type_count, type_offset = struct.unpack_from("<II", data, 64)
@@ -369,7 +361,7 @@ jobs:
               for i in range(string_count):
                   item_offset = struct.unpack_from("<I", data, string_offset + i * 4)[0]
                   _, cursor = read_uleb128(data, item_offset)
-                  end = data.find(b"\\0", cursor)
+                  end = data.find(bytes([0]), cursor)
                   if end < 0:
                       raise ValueError("Unterminated DEX string")
                   strings.append(data[cursor:end].decode("utf-8", "replace"))
@@ -397,6 +389,14 @@ jobs:
               raise SystemExit("APK is missing required Kotlin classes: " + ", ".join(sorted(missing)))
           print("Verified: MainActivity and PythonRunnerService are inside the APK DEX files.")
           PY
+
+      - name: Upload verified PyGo APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PyGo-3.5.0-verified-apk
+          path: ${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Launch app in Android emulator and capture crash logs
         uses: reactivecircus/android-emulator-runner@v2
