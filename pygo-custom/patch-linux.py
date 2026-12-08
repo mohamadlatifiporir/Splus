@@ -67,3 +67,36 @@ if 'android:extractNativeLibs="true"' not in manifest:
 assert "AppTab.LINUX -> LinuxTerminalScreen" in main_path.read_text(encoding="utf-8")
 assert "useLegacyPackaging = true" in gradle_path.read_text(encoding="utf-8")
 print("PyGo Linux tab, native PRoot extraction and global Vazirmatn style configured.")
+gradle_path = root / "app/build.gradle.kts"
+gradle = gradle_path.read_text(encoding="utf-8")
+document_file_dependency = '    implementation("androidx.documentfile:documentfile:1.0.1")'
+commons_dependency = '    implementation("org.apache.commons:commons-compress:1.27.1")'
+if "dependencies {" not in gradle:
+    raise SystemExit("Could not locate app Gradle dependencies block")
+for dependency in (document_file_dependency, commons_dependency):
+    if dependency not in gradle:
+        gradle = gradle.replace("dependencies {", "dependencies {\n" + dependency, 1)
+gradle_path.write_text(gradle, encoding="utf-8")
+
+linux_source = Path("pygo-custom/linux/LinuxTerminalActivity.kt")
+if not linux_source.is_file():
+    raise SystemExit("Missing PyGo Linux terminal source")
+linux_target = root / "app/src/main/java/ir/latifipor/raspberrypy/LinuxTerminalActivity.kt"
+linux_target.parent.mkdir(parents=True, exist_ok=True)
+linux_target.write_text(linux_source.read_text(encoding="utf-8"), encoding="utf-8")
+
+manifest_path = root / "app/src/main/AndroidManifest.xml"
+manifest = manifest_path.read_text(encoding="utf-8")
+activity_line = '        <activity android:name=".LinuxTerminalActivity" android:exported="false" android:screenOrientation="unspecified" />'
+if activity_line not in manifest:
+    if "</application>" not in manifest:
+        raise SystemExit("Android manifest application closing tag missing")
+    manifest = manifest.replace("</application>", activity_line + "\n    </application>", 1)
+    manifest_path.write_text(manifest, encoding="utf-8")
+
+assert document_file_dependency in gradle_path.read_text(encoding="utf-8")
+assert commons_dependency in gradle_path.read_text(encoding="utf-8")
+assert linux_target.is_file()
+assert activity_line in manifest_path.read_text(encoding="utf-8")
+print("PyGo Linux terminal, Debian extraction dependencies and storage folder permissions configured.")
+
