@@ -470,7 +470,7 @@ private object PyGoLinuxRuntime {
     private fun normalizeRootfsPath(raw: String, base: String = "", rejectParentTraversal: Boolean = false): String {
         val parts = mutableListOf<String>()
         if (!raw.startsWith("/")) parts.addAll(base.split('/').filter { it.isNotBlank() })
-        raw.replace('\\\\', '/').split('/').forEach { segment ->
+        raw.replace('\\', '/').split('/').forEach { segment ->
             when (segment) {
                 "", "." -> Unit
                 ".." -> {
