@@ -45,6 +45,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 import android.system.ErrnoException
 import android.system.OsConstants
@@ -64,7 +66,7 @@ internal object PyGoLinuxRuntime {
 
     private const val LIARA = "https://package-mirror.liara.ir/repository/pypi/simple"
     private const val PIP_FALLBACKS = "https://pypi.org/simple https://mirror-pypi.runflare.com/simple https://mirror2.chabokan.net/pypi/simple/"
-    private const val EXTRACTION_VERSION = "extract-v4"
+    private const val EXTRACTION_VERSION = "extract-v5"
 
     private val rootfsProfiles = mapOf(
         "arm64-v8a" to RootfsConfig(
@@ -152,7 +154,10 @@ internal object PyGoLinuxRuntime {
                 "فایل اجرایی PRoot برای معماری " + config.abi + " داخل nativeLibraryDir پیدا نشد."
             }
 
-            val versionProbe = ProcessBuilder(proot.absolutePath, "--version").redirectErrorStream(true).start()
+            val versionProbe = ProcessBuilder(proot.absolutePath, "--version").redirectErrorStream(true).apply {
+                environment().remove("LD_PRELOAD")
+                environment().remove("LD_AUDIT")
+            }.start()
             val versionOutput = versionProbe.inputStream.bufferedReader().use { it.readText() }
             val versionExit = versionProbe.waitFor()
             check(versionExit == 0) { "آزمون اجرای PRoot شکست خورد (exit=" + versionExit + "): " + versionOutput }
@@ -204,10 +209,10 @@ internal object PyGoLinuxRuntime {
             Os.chmod(bashBinary.absolutePath, 0x1ED)
             check(envBinary.canExecute() && bashBinary.canExecute()) { "مجوز اجرایی env یا bash پس از استخراج برقرار نیست." }
 
-            val loader = config.loaderPaths.map { resolveInstalledPath(root, it) }.firstOrNull { it.isFile }
-                ?: throw IOException("ELF loader متناسب با " + config.abi + " در Debian پیدا نشد.")
-            Os.chmod(loader.absolutePath, 0x1ED)
-            check(loader.canExecute()) { "ELF loader دبیان مجوز اجرا ندارد: " + loader.absolutePath }
+            val envInterpreter = ensureExecutableElf(root, config, envBinary, "/usr/bin/env")
+            val bashInterpreter = ensureExecutableElf(root, config, bashBinary, "/bin/bash")
+            log("ELF /usr/bin/env → " + envInterpreter)
+            log("ELF /bin/bash → " + bashInterpreter)
 
             val rootTmp = resolveInstalledPath(root, "tmp")
             if (!rootTmp.exists() && !rootTmp.mkdirs()) throw IOException("ساخت /tmp داخل Debian ناموفق بود.")
@@ -223,6 +228,8 @@ internal object PyGoLinuxRuntime {
                 "test -x /usr/bin/env && test -x /bin/bash && printf PYGO_PROOT_OK"
             )
             val probe = ProcessBuilder(probeArgs).redirectErrorStream(true).apply {
+                environment().remove("LD_PRELOAD")
+                environment().remove("LD_AUDIT")
                 environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
                 environment()["TMPDIR"] = prootTmp.absolutePath
                 environment()["PROOT_NO_SECCOMP"] = "1"
@@ -259,6 +266,8 @@ internal object PyGoLinuxRuntime {
             ))
 
             val terminal = ProcessBuilder(args).redirectErrorStream(true).apply {
+                environment().remove("LD_PRELOAD")
+                environment().remove("LD_AUDIT")
                 environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
                 environment()["TMPDIR"] = prootTmp.absolutePath
                 environment()["PROOT_NO_SECCOMP"] = "1"
@@ -721,6 +730,119 @@ internal object PyGoLinuxRuntime {
         val loader = config.loaderPaths.map { resolveInstalledPath(root, it) }.firstOrNull { it.isFile }
         check(loader != null) { "ELF loader معماری " + config.abi + " در Debian موجود نیست." }
         check(countEntries(root) > 1000) { "آرشیو Debian خالی یا ناقص است." }
+    }
+
+    private data class ElfRuntimeInfo(val machine: Int, val interpreter: String?)
+
+    private fun inspectElfRuntime(file: File): ElfRuntimeInfo {
+        val bytes = file.readBytes()
+        if (bytes.size < 64 || bytes[0] != 0x7f.toByte() ||
+            bytes[1] != 'E'.code.toByte() || bytes[2] != 'L'.code.toByte() ||
+            bytes[3] != 'F'.code.toByte()) {
+            throw IOException("فایل اجرایی ELF معتبر نیست: " + file.absolutePath)
+        }
+        val elfClass = bytes[4].toInt() and 0xff
+        val dataEncoding = bytes[5].toInt() and 0xff
+        if (elfClass != 1 && elfClass != 2) throw IOException("نوع ELF پشتیبانی نمی‌شود: " + file.absolutePath)
+        if (dataEncoding != 1 && dataEncoding != 2) throw IOException("ترتیب بایت ELF نامعتبر است: " + file.absolutePath)
+        val buffer = ByteBuffer.wrap(bytes).order(
+            if (dataEncoding == 1) ByteOrder.LITTLE_ENDIAN else ByteOrder.BIG_ENDIAN
+        )
+        val machine = buffer.getShort(18).toInt() and 0xffff
+        val is64 = elfClass == 2
+        val phoff = if (is64) buffer.getLong(32) else (buffer.getInt(28).toLong() and 0xffffffffL)
+        val phentsize = buffer.getShort(if (is64) 54 else 42).toInt() and 0xffff
+        val phnum = buffer.getShort(if (is64) 56 else 44).toInt() and 0xffff
+        if (phoff < 0L || phentsize <= 0 || phnum <= 0 ||
+            phoff + phentsize.toLong() * phnum.toLong() > bytes.size.toLong()) {
+            throw IOException("جدول ELF program header نامعتبر است: " + file.absolutePath)
+        }
+        for (index in 0 until phnum) {
+            val base = (phoff + index.toLong() * phentsize.toLong()).toInt()
+            val type = buffer.getInt(base)
+            if (type != 3) continue
+            val offset = if (is64) buffer.getLong(base + 8)
+                else (buffer.getInt(base + 4).toLong() and 0xffffffffL)
+            val length = if (is64) buffer.getLong(base + 32)
+                else (buffer.getInt(base + 16).toLong() and 0xffffffffL)
+            if (offset < 0L || length <= 1L || length > 4096L ||
+                offset + length > bytes.size.toLong()) {
+                throw IOException("مسیر PT_INTERP در ELF نامعتبر است: " + file.absolutePath)
+            }
+            val end = (offset + length).toInt()
+            var cursor = offset.toInt()
+            while (cursor < end && bytes[cursor] != 0.toByte()) cursor++
+            val interpreter = String(bytes, offset.toInt(), cursor - offset.toInt(), Charsets.UTF_8)
+            if (!interpreter.startsWith("/")) {
+                throw IOException("مسیر لودر ELF باید مطلق باشد: " + interpreter)
+            }
+            return ElfRuntimeInfo(machine, interpreter)
+        }
+        throw IOException("فایل ELF مسیر PT_INTERP ندارد: " + file.absolutePath)
+    }
+
+    private fun ensureExecutableElf(
+        root: File,
+        config: RootfsConfig,
+        binary: File,
+        guestBinaryPath: String
+    ): String {
+        val info = inspectElfRuntime(binary)
+        val expectedMachine = if (config.abi == "arm64-v8a") 183 else 40
+        check(info.machine == expectedMachine) {
+            "معماری ELF برای " + guestBinaryPath + " اشتباه است؛ machine=" + info.machine +
+                " و معماری مورد انتظار " + config.abi
+        }
+        val interpreter = info.interpreter
+            ?: throw IOException("ELF interpreter برای " + guestBinaryPath + " مشخص نشده است.")
+        val interpreterGuestPath = normalizeRootfsPath(interpreter)
+        var loader = resolveInstalledPath(root, interpreterGuestPath)
+
+        if (!loader.isFile) {
+            val fallback = config.loaderPaths.map { resolveInstalledPath(root, it) }.firstOrNull { it.isFile }
+                ?: throw IOException("لودر دقیق " + interpreter + " پیدا نشد و هیچ لودر جایگزینی در Debian وجود ندارد.")
+            val parentGuestPath = interpreterGuestPath.substringBeforeLast('/', "")
+            val parent = if (parentGuestPath.isBlank()) root else resolveInstalledPath(root, parentGuestPath)
+            if (!parent.exists() && !parent.mkdirs()) {
+                throw IOException("ساخت پوشهٔ لودر ELF ناموفق بود: " + parent.absolutePath)
+            }
+            val link = File(parent, interpreterGuestPath.substringAfterLast('/'))
+            if (existsNoFollow(link)) {
+                if (!isSymbolicLinkNoFollow(link)) {
+                    throw IOException("مسیر لودر وجود دارد اما فایل/پیوند معتبر نیست: " + interpreter)
+                }
+                if (!link.delete()) throw IOException("اصلاح پیوند لودر ELF ناموفق بود: " + interpreter)
+            }
+            val rootPrefix = root.absolutePath.trimEnd(File.separatorChar) + File.separator
+            check(fallback.absolutePath.startsWith(rootPrefix)) {
+                "لودر جایگزین خارج از ریشهٔ Debian قرار گرفته است."
+            }
+            val fallbackGuestPath = fallback.absolutePath.removePrefix(rootPrefix)
+                .replace(File.separatorChar, '/')
+            Os.symlink("/" + fallbackGuestPath, link.absolutePath)
+            loader = resolveInstalledPath(root, interpreterGuestPath)
+            log("پیوند لودر ELF ترمیم شد: " + interpreter + " → /" + fallbackGuestPath)
+        }
+
+        check(loader.isFile) { "لودر ELF قابل دسترسی نیست: " + interpreter }
+        var directory = loader.parentFile
+        val rootPath = root.absolutePath
+        while (directory != null &&
+            (directory.absolutePath == rootPath ||
+                directory.absolutePath.startsWith(rootPath + File.separator))) {
+            if (directory.isDirectory) Os.chmod(directory.absolutePath, 0x1ED)
+            if (directory.absolutePath == rootPath) break
+            directory = directory.parentFile
+        }
+        Os.chmod(loader.absolutePath, 0x1ED)
+        check(loader.canRead() && loader.canExecute()) {
+            "لودر ELF مجوز خواندن/اجرا ندارد: " + loader.absolutePath
+        }
+        Os.chmod(binary.absolutePath, 0x1ED)
+        check(binary.canRead() && binary.canExecute()) {
+            "فایل اجرایی مجوز خواندن/اجرا ندارد: " + binary.absolutePath
+        }
+        return interpreter
     }
 
     private fun isSymbolicLinkNoFollow(file: File): Boolean {
