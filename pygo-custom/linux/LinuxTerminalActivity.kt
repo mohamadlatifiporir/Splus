@@ -173,12 +173,12 @@ private object PyGoLinuxRuntime {
                 val archive = File(dir, config.fileName)
                 download(archive, config)
                 val temp = File(dir, "debian.extracting-" + config.abi)
-                if (temp.exists() && !temp.deleteRecursively()) throw IOException("پاک‌کردن استخراج ناقص قبلی Debian ناموفق بود.")
+                if (existsNoFollow(temp)) deleteTreeNoFollow(temp)
                 if (!temp.mkdirs()) throw IOException("ساخت پوشهٔ استخراج Debian ناموفق بود.")
                 log("SHA-512 تأیید شد؛ استخراج Debian شروع شد.")
                 extract(archive, temp, config)
                 File(temp, ".pygo-rootfs-verified").writeText(markerValue)
-                if (root.exists() && !root.deleteRecursively()) throw IOException("پاک‌کردن نصب ناقص Debian ناموفق بود.")
+                if (existsNoFollow(root)) deleteTreeNoFollow(root)
                 check(temp.renameTo(root)) { "انتقال Debian استخراج‌شده ناموفق بود." }
                 archive.delete()
                 log("Debian " + config.abi + " کامل استخراج و اعتبارسنجی شد.")
@@ -600,7 +600,8 @@ private object PyGoLinuxRuntime {
                             val relative = resolveMappedPath(archivePath, symlinkMap, true)
                             val output = File(root, relative)
                             if (!output.exists() && !output.mkdirs()) throw IOException("ساخت پوشهٔ Debian ناموفق بود: " + archivePath)
-                            directoryModes[relative] = entry.mode.toInt() and 0xFFF
+                            val directoryMode = entry.mode.toInt() and 0xFFF
+                            directoryModes[relative] = if (directoryMode == 0) 0x1ED else directoryMode
                         }
                         entry.isFile -> {
                             val relative = resolveMappedPath(archivePath, symlinkMap, true)
@@ -609,7 +610,8 @@ private object PyGoLinuxRuntime {
                                 if (!it.exists() && !it.mkdirs()) throw IOException("ساخت پوشهٔ والد Debian ناموفق بود: " + archivePath)
                             }
                             FileOutputStream(output, false).use { tar.copyTo(it) }
-                            Os.chmod(output.absolutePath, entry.mode.toInt() and 0xFFF)
+                            val fileMode = entry.mode.toInt() and 0xFFF
+                            Os.chmod(output.absolutePath, if (fileMode == 0) 0x1A4 else fileMode)
                         }
                     }
                 }
@@ -692,6 +694,23 @@ private object PyGoLinuxRuntime {
         } catch (error: ErrnoException) {
             if (error.errno == OsConstants.ENOENT) false
             else throw IOException("بررسی مسیر Debian ناموفق بود: " + file.absolutePath, error)
+        }
+    }
+
+    private fun deleteTreeNoFollow(file: File) {
+        val stat = try {
+            Os.lstat(file.absolutePath)
+        } catch (error: ErrnoException) {
+            if (error.errno == OsConstants.ENOENT) return
+            throw IOException("بررسی مسیر هنگام پاک‌سازی Debian ناموفق بود: " + file.absolutePath, error)
+        }
+        val type = stat.st_mode and OsConstants.S_IFMT
+        if (type == OsConstants.S_IFDIR) {
+            try { Os.chmod(file.absolutePath, 0x1C0) } catch (_: Throwable) {}
+            file.listFiles()?.forEach { child -> deleteTreeNoFollow(child) }
+        }
+        if (!file.delete() && existsNoFollow(file)) {
+            throw IOException("پاک‌کردن مسیر موقت Debian ناموفق بود: " + file.absolutePath)
         }
     }
 
