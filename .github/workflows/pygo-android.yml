@@ -74,7 +74,6 @@ jobs:
           grep -q 'PythonSyntaxTransformation()' "$TARGET/MainActivity.kt"
           grep -q 'onOpenExternalFile' "$TARGET/MainActivity.kt"
           grep -q 'LinuxTerminalScreen' "$TARGET/MainActivity.kt"
-          test -s "$ROOT/app/src/main/jniLibs/arm64-v8a/libproot.so"
 
       - name: Bundle Vazirmatn variable font and project icon
         shell: bash
@@ -119,6 +118,9 @@ jobs:
           readelf -h "$JNI/armeabi-v7a/libproot.so" | grep -q 'ARM'
           readelf -h "$JNI/x86_64/libproot.so" | grep -q 'Advanced Micro Devices X86-64'
           sha256sum "$JNI/arm64-v8a/libproot.so" "$JNI/armeabi-v7a/libproot.so" "$JNI/x86_64/libproot.so"
+          test -s "$JNI/arm64-v8a/libproot.so"
+          test -s "$JNI/armeabi-v7a/libproot.so"
+          test -s "$JNI/x86_64/libproot.so"
 
       - name: Publish verified Debian rootfs mirror for Iran-friendly downloads
         continue-on-error: true
