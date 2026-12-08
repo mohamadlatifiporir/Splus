@@ -24,6 +24,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.URL
 import java.security.MessageDigest
+import android.system.Os
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
 
@@ -79,7 +80,8 @@ class LinuxTerminalActivity : ComponentActivity() {
         val root = File(filesDir, "linux/debian")
         val proot = File(filesDir, "linux/proot")
         if (!proot.exists()) {
-            assets.open("proot/${if (android.os.Build.SUPPORTED_ABIS.firstOrNull()?.contains("arm64") == true) "aarch64" else "arm"}").use { input ->
+            check(android.os.Build.SUPPORTED_ABIS.any { it == "arm64-v8a" }) { "نسخهٔ فعلی محیط لینوکس فقط برای ARM64 آماده شده است." }
+            assets.open("proot/aarch64").use { input ->
                 proot.parentFile?.mkdirs()
                 FileOutputStream(proot).use { input.copyTo(it) }
             }
@@ -96,7 +98,12 @@ class LinuxTerminalActivity : ComponentActivity() {
                 }
             }
             val expected = "eb6ea1bb9bb48320b11f39eaeaef31c970722792a1c4d13a65b858d7c7a225a9b46d99118c1f76f8269ce11ef780a3001d560f8533968527c5259951d4ad6568"
-            val digest = MessageDigest.getInstance("SHA-512").digest(archive.readBytes()).joinToString("") { "%02x".format(it) }
+            val md = MessageDigest.getInstance("SHA-512")
+            archive.inputStream().use { stream ->
+                val buffer = ByteArray(128 * 1024)
+                while (true) { val n = stream.read(buffer); if (n < 0) break; md.update(buffer, 0, n) }
+            }
+            val digest = md.digest().joinToString("") { "%02x".format(it) }
             check(digest == expected) { "اعتبارسنجی فایل Debian ناموفق بود" }
             append("استخراج Debian…")
             root.mkdirs()
@@ -108,7 +115,7 @@ class LinuxTerminalActivity : ComponentActivity() {
                     check(out.path == root.canonicalPath || out.path.startsWith(base)) { "مسیر نامعتبر در آرشیو" }
                     when {
                         entry.isDirectory -> out.mkdirs()
-                        entry.isSymbolicLink -> { out.parentFile?.mkdirs(); try { out.symlinkTo(File(entry.linkName)) } catch (_: Throwable) {} }
+                        entry.isSymbolicLink -> { out.parentFile?.mkdirs(); try { Os.symlink(entry.linkName, out.absolutePath) } catch (_: Throwable) {} }
                         entry.isFile -> { out.parentFile?.mkdirs(); FileOutputStream(out).use { tar.copyTo(it) }; out.setExecutable(entry.mode and 73 != 0) }
                     }
                     entry = tar.nextTarEntry
