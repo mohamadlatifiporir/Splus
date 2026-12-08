@@ -342,16 +342,6 @@ private object PyGoLinuxRuntime {
         return true
     }
 
-    @Synchronized fun send(s: String) {
-        try {
-            writer?.write(s)
-            writer?.newLine()
-            writer?.flush()
-        } catch (e: Throwable) {
-            log("ERROR: " + (e.message ?: e.javaClass.simpleName))
-        }
-    }
-
     private fun download(dest: File, config: RootfsConfig) {
         val size = config.size
         val expectedHash = config.sha512
