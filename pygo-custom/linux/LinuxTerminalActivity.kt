@@ -24,6 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -262,7 +266,7 @@ private object PyGoLinuxRuntime {
                     }
                     entry.isSymbolicLink -> {
                         out.parentFile?.mkdirs()
-                        if (!out.exists() && !out.isSymbolicLink) Os.symlink(entry.linkName, out.absolutePath)
+                        if (!out.exists()) Os.symlink(entry.linkName, out.absolutePath)
                     }
                     entry.isLink -> {
                         out.parentFile?.mkdirs()
@@ -423,8 +427,17 @@ class LinuxTerminalActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(24, 16, 29)
         window.navigationBarColor = android.graphics.Color.rgb(24, 16, 29)
         setContent {
+            val pyGoVazir = FontFamily(
+                Font(R.font.vazirmatn_regular, FontWeight.Normal),
+                Font(R.font.vazirmatn_medium, FontWeight.Medium),
+                Font(R.font.vazirmatn_bold, FontWeight.Bold)
+            )
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFD0BCFF), secondary = Color(0xFFCCC2DC),
-                background = Color(0xFF18121F), surface = Color(0xFF211A29))) { LinuxTerminalScreen() }
+                background = Color(0xFF18121F), surface = Color(0xFF211A29))) {
+                CompositionLocalProvider(LocalTextStyle provides TextStyle(fontFamily = pyGoVazir)) {
+                    LinuxTerminalScreen()
+                }
+            }
         }
     }
 }
