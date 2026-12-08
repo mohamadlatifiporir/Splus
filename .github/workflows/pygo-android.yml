@@ -151,6 +151,25 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "PyGo Debian ARM64 rootfs" --notes "Debian ARM64 root filesystem mirrored for PyGo. SHA-512 verified against TermuxPRoot/root.images."
           fi
           gh release upload "$TAG" "$ROOTFS#debian.aarch64.stable.tar.gz" --clobber --repo "$GITHUB_REPOSITORY"
+
+          ARMV7="$RUNNER_TEMP/debian.armv7l.stable.tar.gz"
+          ARMV7_SIZE=65347649
+          ARMV7_SHA512=5789c9992a7263d8d64f3624b20b76c15407b9abbedac70fa10d8c6c8a5b45890b55b0884ea0e1ef154fc2f9e1677aa4fde3e9671362f3c521fc5465c55a8614
+          ARMV7_VERIFIED=0
+          for URL in \
+            'https://raw.githubusercontent.com/TermuxPRoot/root.images/master/debian.armv7l.stable.tar.gz' \
+            'https://ghfast.top/https://raw.githubusercontent.com/TermuxPRoot/root.images/master/debian.armv7l.stable.tar.gz' \
+            'https://ghproxy.net/https://raw.githubusercontent.com/TermuxPRoot/root.images/master/debian.armv7l.stable.tar.gz'; do
+            rm -f "$ARMV7"
+            if curl -fL --retry 5 --retry-all-errors --connect-timeout 25 --max-time 1800 "$URL" -o "$ARMV7"; then
+              ACTUAL_SIZE="$(wc -c < "$ARMV7")"
+              ACTUAL_HASH="$(sha512sum "$ARMV7" | awk '{print $1}')"
+              if [ "$ACTUAL_SIZE" = "$ARMV7_SIZE" ] && [ "$ACTUAL_HASH" = "$ARMV7_SHA512" ]; then ARMV7_VERIFIED=1; break; fi
+              echo "ARMv7 source returned an invalid Debian archive; trying the next URL."
+            fi
+          done
+          test "$ARMV7_VERIFIED" -eq 1
+          gh release upload "$TAG" "$ARMV7#debian.armv7l.stable.tar.gz" --clobber --repo "$GITHUB_REPOSITORY"
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
