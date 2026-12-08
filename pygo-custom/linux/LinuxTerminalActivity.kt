@@ -742,6 +742,44 @@ fun LinuxTerminalScreen(currentFile: String? = null) {
     var command by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var help by remember { mutableStateOf(false) }
+    var packageSpec by remember { mutableStateOf("rubpy") }
+    var storageBusy by remember { mutableStateOf(false) }
+    var storageMessage by remember { mutableStateOf("") }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            storageBusy = true
+            scope.launch {
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                    context.getSharedPreferences("pygo_linux", 0).edit()
+                        .putString("storage_tree_uri", uri.toString()).apply()
+                    val copied = withContext(Dispatchers.IO) {
+                        val document = DocumentFile.fromTreeUri(context, uri)
+                            ?: throw IOException("پوشهٔ انتخاب‌شده قابل خواندن نیست.")
+                        val target = File(context.filesDir, "linux/shared-storage")
+                        if (target.exists() && !target.deleteRecursively()) {
+                            throw IOException("پاک‌کردن نسخهٔ قبلی پوشه ناموفق بود.")
+                        }
+                        if (!target.mkdirs()) throw IOException("ساخت پوشهٔ داخلی PyGo ناموفق بود.")
+                        copyDocumentTree(context, document, target, 0)
+                    }
+                    storageMessage = "پوشه متصل شد؛ " + copied + " مورد در /mnt/storage"
+                    PyGoLinuxRuntime.log(storageMessage)
+                    if (PyGoLinuxRuntime.process?.isAlive == true) {
+                        PyGoLinuxRuntime.log("برای اتصال پوشه به ترمینال فعال، Debian را متوقف و دوباره راه‌اندازی کن.")
+                    }
+                } catch (failure: Throwable) {
+                    storageMessage = "دسترسی پوشه ناموفق بود: " + (failure.message ?: failure.javaClass.simpleName)
+                    PyGoLinuxRuntime.log("ERROR: " + storageMessage)
+                } finally {
+                    storageBusy = false
+                }
+            }
+        }
+    }
 
     LaunchedEffect(PyGoLinuxRuntime.lines.size) {
         if (PyGoLinuxRuntime.lines.isNotEmpty()) listState.animateScrollToItem(PyGoLinuxRuntime.lines.lastIndex)
@@ -750,24 +788,29 @@ fun LinuxTerminalScreen(currentFile: String? = null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Linux · Debian", color = Color.White, fontSize = 19.sp)
-                Text("Python · pip · apt · compiler · ARM64", color = Color(0xFFBDB3C8), fontSize = 11.sp)
+                Text("Python · pip · apt · compiler · ARM64 / ARMv7", color = Color(0xFFBDB3C8), fontSize = 11.sp)
             }
             IconButton(onClick = { help = !help }) { Icon(Icons.Filled.Terminal, contentDescription = "راهنما", tint = Color(0xFFD0BCFF)) }
         }
-        if (busy && PyGoLinuxRuntime.downloadProgress > 0f && PyGoLinuxRuntime.downloadProgress < 1f) {
+        if (busy) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("دریافت Debian", color = Color(0xFFE7DFF0), fontSize = 12.sp)
+                    Text("دانلود و استخراج Debian", color = Color(0xFFE7DFF0), fontSize = 12.sp)
                     Text((PyGoLinuxRuntime.downloadProgress * 100).toInt().toString() + "٪", color = Color(0xFFD0BCFF), fontSize = 12.sp)
                 }
-                LinearProgressIndicator(progress = PyGoLinuxRuntime.downloadProgress, modifier = Modifier.fillMaxWidth(), color = Color(0xFFD0BCFF), trackColor = Color(0xFF45394F))
+                LinearProgressIndicator(
+                    progress = PyGoLinuxRuntime.downloadProgress,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color(0xFFD0BCFF),
+                    trackColor = Color(0xFF45394F)
+                )
             }
         }
         if (help) ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF2C2335))) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("pip install rubpy", color = Color(0xFFD0BCFF), fontSize = 12.sp)
-                Text("pip install maxrubika", color = Color(0xFFD0BCFF), fontSize = 12.sp)
-                Text("پکیج‌های Linux wheel و بسیاری از بسته‌های native با ابزار ساخت از سورس پشتیبانی می‌شوند. بسته‌های وابسته به کرنل یا سخت‌افزار خاص محدودیت دارند.", color = Color(0xFFCEC4D6), fontSize = 11.sp)
+                Text("نصب کتابخانهٔ دلخواه: rubpy، requests، numpy و ...", color = Color(0xFFD0BCFF), fontSize = 12.sp)
+                Text("نصب با pip داخل Debian انجام می‌شود؛ Liara منبع اصلی و PyPI منبع جایگزین است. بسته‌های نیازمند سخت‌افزار یا امکانات خاص کرنل ممکن است سازگار نباشند.", color = Color(0xFFCEC4D6), fontSize = 11.sp)
+                Text("پوشهٔ انتخاب‌شده از مسیر /mnt/storage در لینوکس در دسترس خواهد بود.", color = Color(0xFFCEC4D6), fontSize = 11.sp)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.fillMaxWidth()) {
@@ -788,6 +831,50 @@ fun LinuxTerminalScreen(currentFile: String? = null) {
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { PyGoLinuxRuntime.lines.clear() }) {
                 Icon(Icons.Filled.Refresh, contentDescription = null); Text("پاک‌کردن")
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { folderPicker.launch(null) }, enabled = !storageBusy) {
+                if (storageBusy) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
+                else Icon(Icons.Filled.FolderOpen, contentDescription = null)
+                Spacer(Modifier.width(5.dp))
+                Text("انتخاب پوشه حافظه")
+            }
+            if (storageMessage.isNotBlank()) {
+                Text(storageMessage, color = Color(0xFFCEC4D6), fontSize = 10.sp, modifier = Modifier.weight(1f))
+            }
+        }
+        ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF2C2335))) {
+            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("نصب کتابخانه دلخواه با pip", color = Color(0xFFE7DFF0), fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicTextField(
+                        packageSpec,
+                        { packageSpec = it },
+                        Modifier.weight(1f).background(Color(0xFF100C14), RoundedCornerShape(10.dp)).padding(11.dp),
+                        textStyle = TextStyle(color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace),
+                        singleLine = true,
+                        decorationBox = { inner ->
+                            Box {
+                                if (packageSpec.isEmpty()) Text("rubpy یا requests>=2.0", color = Color(0xFF9A8DA5), fontSize = 11.sp)
+                                inner()
+                            }
+                        }
+                    )
+                    Button(
+                        onClick = {
+                            if (PyGoLinuxRuntime.installPackages(packageSpec)) packageSpec = ""
+                        },
+                        enabled = PyGoLinuxRuntime.pythonReady && !PyGoLinuxRuntime.packageInstalling && packageSpec.isNotBlank()
+                    ) { Text("نصب") }
+                }
+                if (!PyGoLinuxRuntime.pythonReady) {
+                    Text("پس از آماده‌شدن Python لینوکس، امکان نصب فعال می‌شود.", color = Color(0xFFCEC4D6), fontSize = 10.sp)
+                }
+                if (PyGoLinuxRuntime.packageInstalling) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Text("pip در حال دانلود وابستگی‌ها و نصب کتابخانه است…", color = Color(0xFFD0BCFF), fontSize = 11.sp)
+                }
             }
         }
         ElevatedCard(Modifier.weight(1f).fillMaxWidth(), colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF100C14)), shape = RoundedCornerShape(18.dp)) {
@@ -817,9 +904,31 @@ fun LinuxTerminalScreen(currentFile: String? = null) {
                 textStyle = TextStyle(color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace), singleLine = true,
                 decorationBox = { inner -> Box { if (command.isEmpty()) Text("pip install rubpy  |  دستور لینوکس…", color = Color(0xFF9A8DA5), fontSize = 12.sp); inner() } })
             Button(onClick = { val c = command.trim(); if (c.isNotEmpty()) { PyGoLinuxRuntime.send(c); command = "" } },
-                enabled = PyGoLinuxRuntime.process?.isAlive == true && command.isNotBlank()) { Text("اجرا") }
+                enabled = PyGoLinuxRuntime.shellReady && PyGoLinuxRuntime.process?.isAlive == true && command.isNotBlank()) { Text("اجرا") }
         }
     }
+}
+
+private fun copyDocumentTree(context: Context, source: DocumentFile, destination: File, depth: Int): Int {
+    if (depth > 32) throw IOException("عمق پوشه بیش از حد مجاز است.")
+    if (!source.isDirectory) throw IOException("مسیر انتخاب‌شده پوشه نیست.")
+    var copied = 0
+    source.listFiles().forEach { child ->
+        val rawName = child.name ?: "unnamed"
+        val safeName = rawName.replace(Regex("""[\\\\/:*?"<>|]"""), "_").take(120).ifBlank { "unnamed" }
+        val output = File(destination, safeName)
+        if (child.isDirectory) {
+            if (!output.exists() && !output.mkdirs()) throw IOException("ساخت پوشه ناموفق بود: " + safeName)
+            copied += copyDocumentTree(context, child, output, depth + 1)
+        } else if (child.isFile) {
+            output.parentFile?.let { if (!it.exists()) it.mkdirs() }
+            context.contentResolver.openInputStream(child.uri)?.use { input ->
+                FileOutputStream(output, false).use { target -> input.copyTo(target) }
+            } ?: throw IOException("خواندن فایل از حافظه ناموفق بود: " + safeName)
+            copied++
+        }
+    }
+    return copied
 }
 
 class LinuxTerminalActivity : ComponentActivity() {
