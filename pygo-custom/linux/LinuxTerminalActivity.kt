@@ -44,8 +44,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import java.nio.file.Files
-import java.nio.file.LinkOption
+import android.system.ErrnoException
+import android.system.OsConstants
 
 private object PyGoLinuxRuntime {
     private data class RootfsConfig(
@@ -514,8 +514,10 @@ private object PyGoLinuxRuntime {
             for (index in segments.indices) {
                 val prefix = segments.take(index + 1).joinToString("/")
                 val candidate = File(rootAbsolute, prefix)
-                if (!Files.isSymbolicLink(candidate.toPath())) continue
-                val rawTarget = Files.readSymbolicLink(candidate.toPath()).toString()
+                if (!isSymbolicLinkNoFollow(candidate)) continue
+                val rawTarget = try { Os.readlink(candidate.absolutePath) } catch (error: ErrnoException) {
+                    throw IOException("خواندن پیوند نمادین Debian ناموفق بود: " + candidate.absolutePath, error)
+                }
                 val parent = segments.take(index).joinToString("/")
                 val target = normalizeRootfsPath(rawTarget, parent)
                 val remainder = segments.drop(index + 1).joinToString("/")
@@ -604,7 +606,7 @@ private object PyGoLinuxRuntime {
         symlinkOutputs.sortedBy { it.physicalPath.count { ch -> ch == '/' } }.forEach { link ->
             val output = File(root, link.physicalPath)
             output.parentFile?.let { if (!it.exists() && !it.mkdirs()) throw IOException("ساخت والد پیوند Debian ناموفق بود.") }
-            if (Files.exists(output.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            if (existsNoFollow(output)) {
                 throw IOException("تداخل مسیر هنگام ساخت پیوند Debian: " + link.physicalPath)
             }
             Os.symlink(link.rawTarget, output.absolutePath)
@@ -657,6 +659,25 @@ private object PyGoLinuxRuntime {
         check(countEntries(root) > 1000) { "آرشیو Debian خالی یا ناقص است." }
     }
 
+    private fun isSymbolicLinkNoFollow(file: File): Boolean {
+        return try {
+            (Os.lstat(file.absolutePath).st_mode and OsConstants.S_IFMT) == OsConstants.S_IFLNK
+        } catch (error: ErrnoException) {
+            if (error.errno == OsConstants.ENOENT) false
+            else throw IOException("بررسی مسیر Debian ناموفق بود: " + file.absolutePath, error)
+        }
+    }
+
+    private fun existsNoFollow(file: File): Boolean {
+        return try {
+            Os.lstat(file.absolutePath)
+            true
+        } catch (error: ErrnoException) {
+            if (error.errno == OsConstants.ENOENT) false
+            else throw IOException("بررسی مسیر Debian ناموفق بود: " + file.absolutePath, error)
+        }
+    }
+
     private fun countEntries(root: File): Int {
         var count = 0
         val stack = java.util.ArrayDeque<File>()
@@ -666,7 +687,7 @@ private object PyGoLinuxRuntime {
             val children = current.listFiles() ?: continue
             for (child in children) {
                 count++
-                if (child.isDirectory && !java.nio.file.Files.isSymbolicLink(child.toPath())) stack.add(child)
+                if (child.isDirectory && !isSymbolicLinkNoFollow(child)) stack.add(child)
                 if (count > 1000) break
             }
         }
