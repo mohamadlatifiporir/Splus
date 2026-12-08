@@ -51,6 +51,8 @@ private object PyGoLinuxRuntime {
     @Volatile private var writer: BufferedWriter? = null
     @Volatile var preparing = false
         private set
+    var downloadProgress by mutableFloatStateOf(0f)
+        private set
 
     private val urls = listOf(
         "https://github.com/mohamadlatifiporir/Splus/releases/download/pygo-linux-rootfs-v1/debian.aarch64.stable.tar.gz",
@@ -167,7 +169,8 @@ private object PyGoLinuxRuntime {
     }
 
     private fun download(dest: File) {
-        if (dest.isFile && dest.length() == SIZE && hash(dest) == HASH) return
+        downloadProgress = 0f
+        if (dest.isFile && dest.length() == SIZE && hash(dest) == HASH) { downloadProgress = 1f; return }
         val part = File(dest.parentFile, dest.name + ".part")
         // Migrate a partial archive left by the older downloader so it can be resumed.
         if (dest.isFile && dest.length() < SIZE && !part.exists()) {
@@ -216,6 +219,7 @@ private object PyGoLinuxRuntime {
                             if (n < 0) break
                             output.write(buffer, 0, n)
                             val now = part.length()
+                            downloadProgress = (now.toDouble() / SIZE.toDouble()).toFloat().coerceIn(0f, 1f)
                             if (now > SIZE) throw IOException("فایل از اندازهٔ مورد انتظار بزرگ‌تر شد.")
                             val mb = now / (5L * 1024 * 1024)
                             if (mb != lastMb && now < SIZE) {
@@ -229,6 +233,7 @@ private object PyGoLinuxRuntime {
                 if (part.length() != SIZE) throw EOFException("دانلود ناقص: " + part.length() + " از " + SIZE + " بایت؛ ادامه در تلاش بعدی.")
                 if (hash(part) != HASH) { part.delete(); throw IOException("SHA-512 فایل Debian نادرست است.") }
                 check(part.renameTo(dest)) { "ذخیرهٔ فایل دانلودشده ناموفق بود." }
+                downloadProgress = 1f
                 log("دانلود Debian کامل و SHA-512 معتبر است.")
                 return
             } catch (e: Throwable) {
@@ -397,6 +402,15 @@ fun LinuxTerminalScreen(currentFile: String? = null) {
                 Text("Python · pip · apt · compiler · ARM64", color = Color(0xFFBDB3C8), fontSize = 11.sp)
             }
             IconButton(onClick = { help = !help }) { Icon(Icons.Filled.Terminal, contentDescription = "راهنما", tint = Color(0xFFD0BCFF)) }
+        }
+        if (busy && PyGoLinuxRuntime.downloadProgress > 0f && PyGoLinuxRuntime.downloadProgress < 1f) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("دریافت Debian", color = Color(0xFFE7DFF0), fontSize = 12.sp)
+                    Text((PyGoLinuxRuntime.downloadProgress * 100).toInt().toString() + "٪", color = Color(0xFFD0BCFF), fontSize = 12.sp)
+                }
+                LinearProgressIndicator(progress = PyGoLinuxRuntime.downloadProgress, modifier = Modifier.fillMaxWidth(), color = Color(0xFFD0BCFF), trackColor = Color(0xFF45394F))
+            }
         }
         if (help) ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF2C2335))) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
