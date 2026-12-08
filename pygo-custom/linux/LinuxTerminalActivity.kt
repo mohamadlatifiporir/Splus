@@ -64,9 +64,52 @@ internal object PyGoLinuxRuntime {
     private data class SymbolicLinkOutput(val physicalPath: String, val rawTarget: String)
     private data class HardLinkOutput(val physicalPath: String, val targetPath: String, val mode: Int)
 
-    private const val LIARA = "https://package-mirror.liara.ir/repository/pypi/simple"
-    private const val PIP_FALLBACKS = "https://pypi.org/simple https://mirror-pypi.runflare.com/simple https://mirror2.chabokan.net/pypi/simple/"
-    private const val EXTRACTION_VERSION = "extract-v5"
+    private const val PYPI_INDEX = "https://pypi.org/simple"
+    private const val EXTRACTION_VERSION = "extract-v6"
+
+    private val PIP_WRAPPER_SOURCE = """
+        import os
+        import subprocess
+        import sys
+
+        args = sys.argv[1:]
+
+        def run(index=None):
+            command = [sys.executable, "-m", "pip", *args]
+            if index:
+                command.extend(["--index-url", index])
+            return subprocess.run(command).returncode
+
+        if not args or args[0] != "install":
+            raise SystemExit(run())
+
+        explicit_index = any(
+            arg in ("-i", "--index-url", "--extra-index-url", "--no-index")
+            or arg.startswith("--index-url=")
+            or arg.startswith("--extra-index-url=")
+            or (arg.startswith("-i") and not arg.startswith("--"))
+            for arg in args
+        )
+        if explicit_index:
+            raise SystemExit(run())
+
+        os.environ.setdefault("PIP_DEFAULT_TIMEOUT", "20")
+        os.environ.setdefault("PIP_RETRIES", "1")
+        indexes = (
+            "https://pypi.org/simple",
+            "https://mirror-pypi.runflare.com/simple",
+            "https://mirror2.chabokan.net/pypi/simple/",
+            "https://package-mirror.liara.ir/repository/pypi/simple",
+        )
+        last_code = 1
+        for index in indexes:
+            print("\\n[PyGo pip] Trying index: " + index, flush=True)
+            last_code = run(index)
+            if last_code == 0:
+                raise SystemExit(0)
+            print("[PyGo pip] Index failed; trying the next source.", flush=True)
+        raise SystemExit(last_code)
+    """.trimIndent()
 
     private val rootfsProfiles = mapOf(
         "arm64-v8a" to RootfsConfig(
@@ -260,8 +303,8 @@ internal object PyGoLinuxRuntime {
                 "HOME=/root", "TERM=xterm-256color", "LANG=C.UTF-8",
                 "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                 "TMPDIR=/tmp", "PROOT_TMP_DIR=/tmp",
-                "PIP_INDEX_URL=" + LIARA, "PIP_EXTRA_INDEX_URL=" + PIP_FALLBACKS,
-                "PIP_PROGRESS_BAR=on", "PIP_DEFAULT_TIMEOUT=60", "PIP_RETRIES=5", "PIP_NO_INPUT=1",
+                "PIP_INDEX_URL=" + PYPI_INDEX,
+                "PIP_PROGRESS_BAR=on", "PIP_DEFAULT_TIMEOUT=20", "PIP_RETRIES=1", "PIP_NO_INPUT=1",
                 "/bin/bash", "--noprofile", "--norc"
             ))
 
@@ -297,20 +340,24 @@ internal object PyGoLinuxRuntime {
 
             log("Debian " + config.abi + " اجرا شد؛ در حال آماده‌سازی Python و ابزارهای توسعه…")
             send(
-                "export HOME=/root; export PIP_INDEX_URL='" + LIARA + "'; " +
-                    "export PIP_EXTRA_INDEX_URL='" + PIP_FALLBACKS + "'; " +
-                    "export PIP_DEFAULT_TIMEOUT=60 PIP_RETRIES=5 PIP_PROGRESS_BAR=on PIP_NO_INPUT=1; " +
+                "export HOME=/root; export PIP_INDEX_URL='" + PYPI_INDEX + "'; unset PIP_EXTRA_INDEX_URL; " +
+                    "export PIP_DEFAULT_TIMEOUT=20 PIP_RETRIES=1 PIP_PROGRESS_BAR=on PIP_NO_INPUT=1; " +
                     "if [ ! -f /root/.pygo-setup-complete ]; then " +
                     "(apt-get update && apt-get install -y --no-install-recommends " +
                     "ca-certificates python3 python3-venv python3-pip python3-dev build-essential " +
                     "git curl wget pkg-config cmake ninja-build libffi-dev libssl-dev zlib1g-dev " +
                     "libbz2-dev liblzma-dev libreadline-dev libsqlite3-dev libxml2-dev libxslt1-dev " +
                     "libjpeg62-turbo-dev libpng-dev libfreetype6-dev libopenblas-dev gfortran rustc cargo patchelf " +
-                    "&& python3 -m venv /root/pygo-venv " +
-                    "&& /root/pygo-venv/bin/python -m pip install --upgrade pip setuptools wheel meson ninja cmake " +
-                    "&& touch /root/.pygo-setup-complete && echo __PYGO_PYTHON_READY__) " +
+                    "&& python3 -m venv /root/pygo-venv) " +
                     "|| echo 'PYGO_LINUX_SETUP_FAILED: apt یا آماده‌سازی Python ناموفق بود.'; " +
+                    "fi; " +
+                    "if [ -x /root/pygo-venv/bin/python ]; then " +
+                    "for name in pip pip3 pygo-pip; do printf '#!/bin/sh\\nexec /root/pygo-venv/bin/python /root/pygo-pip.py \\"$@\\"\\n' > /root/pygo-venv/bin/$name; chmod 755 /root/pygo-venv/bin/$name; done; " +
+                    "if [ ! -f /root/.pygo-setup-complete ]; then " +
+                    "/root/pygo-venv/bin/pygo-pip install --upgrade pip setuptools wheel meson ninja cmake && touch /root/.pygo-setup-complete && echo __PYGO_PYTHON_READY__ " +
+                    "|| echo 'PYGO_LINUX_SETUP_FAILED: نصب ابزارهای Python ناموفق بود.'; " +
                     "else echo __PYGO_PYTHON_READY__; fi; " +
+                    "else echo 'PYGO_LINUX_SETUP_FAILED: محیط مجازی Python ساخته نشد.'; fi; " +
                     "if [ -f /root/pygo-venv/bin/activate ]; then . /root/pygo-venv/bin/activate; fi; " +
                     "echo __PYGO_PROMPT_READY__"
             )
@@ -369,7 +416,7 @@ internal object PyGoLinuxRuntime {
         }
         val specs = rawSpecs.trim().split(Regex("""\s+""")).filter { it.isNotBlank() }
         requestedPackageLabel = rawSpecs.trim()
-        val allowed = Regex("""^[A-Za-z0-9][A-Za-z0-9._!<>=~:+,@\-\[\]]*$""")
+        val allowed = Regex("""^(?:[A-Za-z0-9][A-Za-z0-9._!<>=~:+,@/\-\[\]%#?&]*|--?[A-Za-z0-9][A-Za-z0-9._!<>=~:+,@/\-\[\]%#?&]*)$""")
         if (specs.isEmpty() || specs.any { !allowed.matches(it) }) {
             log("نام کتابخانه نامعتبر است؛ نمونه: rubpy یا requests>=2.31")
             return false
@@ -380,7 +427,7 @@ internal object PyGoLinuxRuntime {
         pipProgress = 0f
         pipProgressLabel = ""
         send(
-            "/root/pygo-venv/bin/python -m pip install --progress-bar on --prefer-binary --retries 5 --timeout 60 " +
+            "/root/pygo-venv/bin/pygo-pip install --progress-bar on --prefer-binary " +
                 quoted + "; __PYGO_RC=\$?; echo __PYGO_PIP_DONE__:\$__PYGO_RC"
         )
         return true
@@ -909,21 +956,18 @@ internal object PyGoLinuxRuntime {
         }
         File(root, "etc/pip.conf").apply {
             parentFile?.mkdirs()
-            writeText("[global]\nindex-url = " + LIARA + "\n" +
-                "extra-index-url = https://mirror-pypi.runflare.com/simple\n" +
-                "    https://mirror2.chabokan.net/pypi/simple/\n" +
-                "    https://pypi.iranserver.com/repository/pypi/simple\n" +
-                "    https://pypi.chrepo.ir/simple\n" +
-                "    https://pypi.devneeds.ir/simple/\n" +
-                "    https://mirror.rasanegaar.com/pypi/simple/\n" +
-                "    https://pypi.org/simple\n" +
-                "timeout = 60\nretries = 5\nprefer-binary = true\n")
+            writeText("[global]\nindex-url = " + PYPI_INDEX + "\ntimeout = 20\nretries = 1\nprefer-binary = true\n")
+        }
+        File(root, "root/pygo-pip.py").apply {
+            parentFile?.mkdirs()
+            writeText(PIP_WRAPPER_SOURCE + "\n")
+            Os.chmod(absolutePath, 0x1ED)
         }
         File(root, "root/.bashrc").apply {
             parentFile?.mkdirs()
-            writeText("export PIP_INDEX_URL='" + LIARA + "'\n" +
-                "export PIP_EXTRA_INDEX_URL='https://mirror-pypi.runflare.com/simple https://mirror2.chabokan.net/pypi/simple/ https://pypi.iranserver.com/repository/pypi/simple https://pypi.chrepo.ir/simple https://pypi.devneeds.ir/simple/ https://mirror.rasanegaar.com/pypi/simple/ https://pypi.org/simple'\n" +
-                "export PIP_DEFAULT_TIMEOUT=60\nexport PIP_RETRIES=5\n")
+            writeText("export PIP_INDEX_URL='" + PYPI_INDEX + "'\n" +
+                "unset PIP_EXTRA_INDEX_URL\n" +
+                "export PIP_DEFAULT_TIMEOUT=20\nexport PIP_RETRIES=1\nexport PIP_PROGRESS_BAR=on\nexport PIP_NO_INPUT=1\n")
         }
         File(root, "root/.bash_profile").writeText("if [ -f ~/.bashrc ]; then . ~/.bashrc; fi\n" +
             "if [ -f /root/pygo-venv/bin/activate ]; then . /root/pygo-venv/bin/activate; fi\n")
