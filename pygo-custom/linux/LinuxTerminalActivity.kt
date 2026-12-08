@@ -95,6 +95,8 @@ internal object PyGoLinuxRuntime {
         private set
     var packageInstalling by mutableStateOf(false)
         private set
+    var requestedPackageLabel by mutableStateOf("rubpy")
+        private set
     var downloadProgress by mutableFloatStateOf(0f)
         private set
     var pipProgress by mutableFloatStateOf(0f)
@@ -357,6 +359,7 @@ internal object PyGoLinuxRuntime {
             return false
         }
         val specs = rawSpecs.trim().split(Regex("""\s+""")).filter { it.isNotBlank() }
+        requestedPackageLabel = rawSpecs.trim()
         val allowed = Regex("""^[A-Za-z0-9][A-Za-z0-9._!<>=~:+,@\-\[\]]*$""")
         if (specs.isEmpty() || specs.any { !allowed.matches(it) }) {
             log("نام کتابخانه نامعتبر است؛ نمونه: rubpy یا requests>=2.31")
@@ -381,6 +384,7 @@ internal object PyGoLinuxRuntime {
             return
         }
         queuedPackage = spec
+        requestedPackageLabel = spec
         if (pythonReady) startQueuedPackageInstall()
     }
 
@@ -574,10 +578,10 @@ internal object PyGoLinuxRuntime {
     }
 
     private fun verifyRootfsPathNormalization() {
-        check(normalizeRootfsPath("../../lib", "usr/share/doc/pkg") == "usr/lib") {
+        check(normalizeRootfsPath("../../lib", "usr/share/doc") == "usr/lib") {
             "مسیر نسبی معتبر داخل Debian درست نرمال‌سازی نشد."
         }
-        check(normalizeRootfsPath("../..", "usr/share/doc/pkg") == "usr") {
+        check(normalizeRootfsPath("../..", "usr/share/doc") == "usr") {
             "مسیر والد معتبر داخل Debian درست نرمال‌سازی نشد."
         }
         val escapeRejected = runCatching { normalizeRootfsPath("../../../etc", "usr") }.isFailure
@@ -823,7 +827,7 @@ fun LinuxTerminalScreen(currentFile: String? = null, initialPackage: String? = n
     var command by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var help by remember { mutableStateOf(false) }
-    var packageSpec by remember(initialPackage) { mutableStateOf(initialPackage?.takeIf { it.isNotBlank() } ?: "rubpy") }
+    var packageSpec by remember(PyGoLinuxRuntime.requestedPackageLabel, initialPackage) { mutableStateOf(initialPackage?.takeIf { it.isNotBlank() } ?: PyGoLinuxRuntime.requestedPackageLabel) }
     var storageBusy by remember { mutableStateOf(false) }
     var storageMessage by remember { mutableStateOf("") }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
