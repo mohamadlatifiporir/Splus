@@ -202,7 +202,9 @@ private object PyGoLinuxRuntime {
             check(envBinary.canExecute() && bashBinary.canExecute()) { "مجوز اجرایی env یا bash پس از استخراج برقرار نیست." }
 
             val loader = config.loaderPaths.map { resolveInstalledPath(root, it) }.firstOrNull { it.isFile }
-            check(loader != null) { "ELF loader متناسب با " + config.abi + " در Debian پیدا نشد." }
+                ?: throw IOException("ELF loader متناسب با " + config.abi + " در Debian پیدا نشد.")
+            Os.chmod(loader.absolutePath, 0x1ED)
+            check(loader.canExecute()) { "ELF loader دبیان مجوز اجرا ندارد: " + loader.absolutePath }
 
             val rootTmp = resolveInstalledPath(root, "tmp")
             if (!rootTmp.exists() && !rootTmp.mkdirs()) throw IOException("ساخت /tmp داخل Debian ناموفق بود.")
