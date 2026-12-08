@@ -129,8 +129,8 @@ private object PyGoLinuxRuntime {
             if (!dest.renameTo(part)) {
                 if (!dest.delete()) throw IOException("پاک‌کردن فایل ناقص Debian ناموفق بود.")
             }
-        } else if (dest.exists() && dest.length() != SIZE) {
-            dest.delete()
+        } else if (dest.exists()) {
+            if (!dest.delete()) throw IOException("پاک‌کردن آرشیو Debian خراب ناموفق بود.")
         }
         if (part.exists() && part.length() == SIZE) {
             if (hash(part) == HASH) { check(part.renameTo(dest)); return } else part.delete()
