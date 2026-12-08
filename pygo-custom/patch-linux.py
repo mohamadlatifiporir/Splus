@@ -39,6 +39,56 @@ once(
     "            androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.bodyMedium.copy(fontFamily = PyGoUiEnhancements.fontFamily)\n",
     "global Vazirmatn text style"
 )
+run_package_old = """    fun runPackageInstall(spec: String) {
+        if (!engineReady || packageBusy) return
+        packageBusy = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { PythonRuntime.installPackage(spec) }
+            output = formatPythonResult(result, english)
+            packageBusy = false
+            packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }
+            snackbars.showSnackbar(if (result.optBoolean("success")) msg("نصب کتابخانه تمام شد", "Package installation completed", english) else msg("نصب کتابخانه ناموفق بود", "Package installation failed", english))
+        }
+    }"""
+run_package_new = """    fun runPackageInstall(spec: String) {
+        if (!engineReady || packageBusy) return
+        val requirement = spec.trim()
+        if (requirement.isBlank()) return
+        packageBusy = true
+        tab = AppTab.LINUX
+        output = msg("در حال آماده‌سازی Debian برای نصب کتابخانه…", "Preparing Debian to install this package…", english)
+        PyGoLinuxRuntime.queuePackageInstall(requirement)
+        scope.launch {
+            try {
+                if (PyGoLinuxRuntime.process?.isAlive != true) {
+                    withContext(Dispatchers.IO) { PyGoLinuxRuntime.start(context) }
+                }
+            } catch (failure: Throwable) {
+                val message = failure.message ?: failure.javaClass.simpleName
+                PyGoLinuxRuntime.log("ERROR: " + message)
+                snackbars.showSnackbar(msg("راه‌اندازی Debian ناموفق بود: $message", "Could not start Debian: $message", english))
+            } finally {
+                packageBusy = false
+            }
+        }
+    }"""
+once(run_package_old, run_package_new, "Debian-native package installation callback")
+
+terminal_pip_old = """                                            command.startsWith("python ") || command.startsWith("python3 ") || command.startsWith("pip ") -> PythonRuntime.runTerminalCommand(command)"""
+terminal_pip_new = """                                            command.startsWith("pip install ") -> {
+                                                val spec = command.removePrefix("pip install ").trim()
+                                                PyGoLinuxRuntime.queuePackageInstall(spec)
+                                                if (PyGoLinuxRuntime.process?.isAlive != true) PyGoLinuxRuntime.start(context)
+                                                JSONObject().put("success", true).put("output", msg("نصب در Debian لینوکس در صف اجرا قرار گرفت.", "Package installation queued in Debian Linux.", english)).toString()
+                                            }
+                                            command.startsWith("python ") || command.startsWith("python3 ") || command.startsWith("pip ") -> PythonRuntime.runTerminalCommand(command)"""
+once(terminal_pip_old, terminal_pip_new, "Linux pip command routing")
+
+package_caption_old = """Text(tr("مدیریت پکیج‌های آماده و نصب با pip", "Manage built-in packages and install with pip"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)"""
+package_caption_new = """Text(tr("نصب در Debian لینوکس؛ پشتیبانی از وابستگی‌های native و ARM64", "Install in Debian Linux, including native ARM64 dependencies"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)"""
+if package_caption_old in source:
+    once(package_caption_old, package_caption_new, "Linux package manager caption")
+
 main_path.write_text(source, encoding="utf-8")
 
 gradle_path = root / "app/build.gradle.kts"
