@@ -87,6 +87,17 @@ jobs:
           test -s "$ROOT/app/src/main/res/font/vazirmatn_regular.ttf"
           test -s "$ROOT/app/src/main/res/drawable-nodpi/pygo_brand.png"
 
+      - name: Stage static PRoot executable for ARM64 Android
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/PyGo"
+          mkdir -p "$ROOT/app/src/main/assets/proot"
+          curl -fL --retry 3 'https://github.com/proot-me/PRoot/releases/download/v5.3.0/proot-v5.3.0-aarch64-static' -o "$ROOT/app/src/main/assets/proot/aarch64"
+          chmod 755 "$ROOT/app/src/main/assets/proot/aarch64"
+          readelf -h "$ROOT/app/src/main/assets/proot/aarch64" | grep -q 'AArch64'
+          sha256sum "$ROOT/app/src/main/assets/proot/aarch64"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
