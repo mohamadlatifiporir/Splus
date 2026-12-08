@@ -551,7 +551,6 @@ jobs:
           retention-days: 30
 
       - name: Launch app in Android emulator and capture crash logs
-        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: yes
@@ -564,10 +563,12 @@ jobs:
           emulator-boot-timeout: 1800
           script: |
             set -euo pipefail
-            APK="${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk"
+            APK_PATH="${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk"
+            test -s "$APK_PATH"
+            echo "Installing APK: $APK_PATH"
             adb wait-for-device
             adb logcat -c
-            adb install -r "$APK"
+            adb install -r "$APK_PATH"
             adb shell am force-stop ir.latifipor.raspberrypy
             adb shell am start -n ir.latifipor.raspberrypy/.MainActivity
             PROCESS=""
@@ -608,7 +609,7 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "PyGo 3.8.1 — Material 3 Complete" \
-              --notes "PyGo 3.8.1 — rebuilt Debian rootfs extraction, ARM64/ARMv7 Linux userspace, interactive Bash/Python and full pip installer with live output and Liara-first/PyPI fallback. Includes local CPython 3.11 via Chaquopy, code editor, local execution, terminal and REPL, pip package manager, workspace and user-selected storage folders, Google Fonts Vazirmatn typography, Liara-first PyPI mirror with PyPI/Chaquopy fallback, selectable themes, and user-initiated foreground script execution. Package, signature, embedded Python runtime, ABI metadata and emulator startup are verified before publishing."
+              --notes "PyGo 3.8.1 — Debian ARM64/ARMv7 Linux userspace, interactive Bash/Python, and a PyPI-first pip installer with sequential Runflare, Chabokan, and Liara mirror fallback. Explicit pip index options are respected. Includes local CPython 3.11 via Chaquopy, code editor, local execution, terminal and REPL, package manager, workspace and user-selected storage folders, Vazirmatn typography, selectable themes, and foreground script execution. APK package, signature, embedded Python runtime, ABI metadata, and emulator startup are verified before publishing."
           fi
 
   rubpy_arm64_smoke:
