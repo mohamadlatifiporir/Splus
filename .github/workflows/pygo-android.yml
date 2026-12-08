@@ -283,7 +283,7 @@ jobs:
           # for targetSdk >= 29. PRoot's Debian rootfs lives in filesDir, so
           # retain Android's legacy execute_no_trans compatibility for API 28.
           app, target_sdk_count = re.subn(
-              r'targetSdk\\s*=\\s*\\d+',
+              r'targetSdk\s*=\s*\d+',
               'targetSdk = 28',
               app,
               count=1,
