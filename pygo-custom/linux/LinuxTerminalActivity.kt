@@ -297,7 +297,7 @@ private object PyGoLinuxRuntime {
                     "&& touch /root/.pygo-setup-complete && echo __PYGO_PYTHON_READY__) " +
                     "|| echo 'PYGO_LINUX_SETUP_FAILED: apt یا آماده‌سازی Python ناموفق بود.'; " +
                     "else echo __PYGO_PYTHON_READY__; fi; " +
-                    "if [ -x /root/pygo-venv/bin/activate ]; then . /root/pygo-venv/bin/activate; fi; " +
+                    "if [ -f /root/pygo-venv/bin/activate ]; then . /root/pygo-venv/bin/activate; fi; " +
                     "echo __PYGO_PROMPT_READY__"
             )
             log("آماده‌سازی Debian آغاز شد؛ نصب کتابخانه بعد از آماده‌شدن Python فعال می‌شود.")
@@ -363,7 +363,7 @@ private object PyGoLinuxRuntime {
         pipProgress = 0f
         pipProgressLabel = ""
         send(
-            "python -m pip install --progress-bar on --prefer-binary --retries 5 --timeout 60 " +
+            "/root/pygo-venv/bin/python -m pip install --progress-bar on --prefer-binary --retries 5 --timeout 60 " +
                 quoted + "; __PYGO_RC=\$?; echo __PYGO_PIP_DONE__:\$__PYGO_RC"
         )
         return true
