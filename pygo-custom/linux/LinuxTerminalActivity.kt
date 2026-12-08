@@ -249,55 +249,93 @@ private object PyGoLinuxRuntime {
     }
 
     private fun extract(archive: File, root: File) {
+        val rootPath = root.canonicalFile.toPath()
+        val deferredLinks = mutableListOf<Pair<File, File>>()
+        val deferredModes = mutableListOf<Pair<File, Int>>()
         TarArchiveInputStream(GzipCompressorInputStream(archive.inputStream())).use { tar ->
-            val base = root.canonicalPath + File.separator
-            val deferredLinks = mutableListOf<Pair<File, File>>()
             var entry = tar.nextTarEntry
             var count = 0
             while (entry != null) {
-                val out = File(root, entry.name).canonicalFile
-                check(out.path == root.canonicalPath || out.path.startsWith(base)) { "مسیر ناامن در آرشیو: " + entry.name }
+                val lexical = rootPath.resolve(entry.name).normalize()
+                check(lexical.startsWith(rootPath)) { "مسیر ناامن در آرشیو: " + entry.name }
+                val out = lexical.toFile()
+                val parent = out.parentFile
+                if (parent != null) {
+                    parent.mkdirs()
+                    val realParent = parent.canonicalFile.toPath()
+                    check(realParent.startsWith(rootPath)) { "مسیر والد خارج از Debian است: " + entry.name }
+                }
                 when {
                     entry.isDirectory -> {
-                        out.mkdirs()
-                        out.setReadable(true, false); out.setWritable(true, true); out.setExecutable(true, false)
+                        if (!out.exists()) out.mkdirs()
+                        deferredModes.add(out to (entry.mode.toInt() and 0x1FF))
                     }
                     entry.isSymbolicLink -> {
-                        out.parentFile?.mkdirs()
-                        if (!out.exists()) Os.symlink(entry.linkName, out.absolutePath)
+                        if (out.exists() || try { Os.readlink(out.absolutePath); true } catch (_: Throwable) { false }) {
+                            try { Os.remove(out.absolutePath) } catch (_: Throwable) {}
+                        }
+                        Os.symlink(entry.linkName, out.absolutePath)
                     }
                     entry.isLink -> {
-                        out.parentFile?.mkdirs()
-                        val target = File(root, entry.linkName).canonicalFile
-                        check(target.path == root.canonicalPath || target.path.startsWith(base)) { "پیوند سخت‌افزاری ناامن در آرشیو." }
-                        deferredLinks.add(out to target)
+                        val targetPath = rootPath.resolve(entry.linkName).normalize()
+                        check(targetPath.startsWith(rootPath)) { "پیوند سخت‌افزاری ناامن در آرشیو." }
+                        deferredLinks.add(out to targetPath.toFile())
                     }
                     entry.isFile -> {
-                        out.parentFile?.mkdirs()
                         FileOutputStream(out).use { tar.copyTo(it) }
-                        out.setReadable(true, false); out.setWritable(true, true)
-                        out.setExecutable(entry.mode and 73 != 0, false)
+                        Os.chmod(out.absolutePath, (entry.mode.toInt() and 0x1FF).coerceAtLeast(0x124))
                     }
                 }
                 count++
                 if (count % 5000 == 0) log("استخراج Debian: " + count + " ورودی")
                 entry = tar.nextTarEntry
             }
-            deferredLinks.forEach { (out, target) ->
-                check(target.exists()) { "هدف پیوند سخت‌افزاری Debian پیدا نشد: " + target.absolutePath }
-                if (!out.exists()) {
-                    try { Os.link(target.absolutePath, out.absolutePath) }
-                    catch (_: Throwable) {
-                        target.inputStream().use { input -> FileOutputStream(out).use { output -> input.copyTo(output) } }
-                        out.setReadable(true, false); out.setWritable(true, true)
-                        out.setExecutable(target.canExecute(), false)
-                    }
+        }
+        deferredLinks.forEach { (out, target) ->
+            check(target.exists()) { "هدف پیوند سخت‌افزاری Debian پیدا نشد: " + target.absolutePath }
+            if (!out.exists()) {
+                try { Os.link(target.absolutePath, out.absolutePath) }
+                catch (_: Throwable) {
+                    target.inputStream().use { input -> FileOutputStream(out).use { output -> input.copyTo(output) } }
+                    Os.chmod(out.absolutePath, if (target.canExecute()) 0x1ED else 0x1A4)
                 }
             }
-            check(count > 1000) { "آرشیو Debian خالی یا ناقص است." }
-            check(File(root, "usr/bin/env").isFile) { "فایل /usr/bin/env پس از استخراج موجود نیست." }
-            check(File(root, "bin/bash").isFile) { "فایل /bin/bash پس از استخراج موجود نیست." }
         }
+        deferredModes.forEach { (dir, mode) ->
+            try { Os.chmod(dir.absolutePath, mode.coerceAtLeast(0x1ED)) } catch (_: Throwable) {}
+        }
+        val env = File(root, "usr/bin/env")
+        val bash = File(root, "bin/bash")
+        check(env.isFile) { "فایل /usr/bin/env پس از استخراج موجود نیست." }
+        check(bash.isFile) { "فایل /bin/bash پس از استخراج موجود نیست." }
+        // Android's File permission helpers are unreliable for rootfs mode bits.
+        // Set executable bits explicitly on the real target, including symlink targets.
+        try { Os.chmod(env.canonicalPath, 0x1ED) } catch (e: Throwable) {
+            throw IOException("تنظیم مجوز اجرایی /usr/bin/env ناموفق بود: " + (e.message ?: "unknown"))
+        }
+        try { Os.chmod(bash.canonicalPath, 0x1ED) } catch (e: Throwable) {
+            throw IOException("تنظیم مجوز اجرایی /bin/bash ناموفق بود: " + (e.message ?: "unknown"))
+        }
+        check(env.canExecute() && bash.canExecute()) {
+            "مجوز اجرایی فایل‌های اصلی Debian پس از استخراج برقرار نشد."
+        }
+        check(countEntries(root) > 1000) { "آرشیو Debian خالی یا ناقص است." }
+    }
+
+    private fun countEntries(root: File): Int {
+        var count = 0
+        val stack = java.util.ArrayDeque<File>()
+        stack.add(root)
+        while (stack.isNotEmpty() && count <= 1000) {
+            val current = stack.removeLast()
+            val children = current.listFiles() ?: continue
+            for (child in children) {
+                count++
+                if (child.isDirectory && !java.nio.file.Files.isSymbolicLink(child.toPath())) stack.add(child)
+                if (count > 1000) break
+            }
+        }
+        return count
     }
 
     private fun configure(root: File) {
