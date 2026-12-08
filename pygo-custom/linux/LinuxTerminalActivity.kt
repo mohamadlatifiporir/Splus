@@ -327,7 +327,7 @@ private object PyGoLinuxRuntime {
             log("یک نصب pip در حال اجراست.")
             return false
         }
-        val specs = rawSpecs.trim().split(Regex("""[\s,]+""")).filter { it.isNotBlank() }
+        val specs = rawSpecs.trim().split(Regex("""\s+""")).filter { it.isNotBlank() }
         val allowed = Regex("""^[A-Za-z0-9][A-Za-z0-9._!<>=~:+,@\-\[\]]*$""")
         if (specs.isEmpty() || specs.any { !allowed.matches(it) }) {
             log("نام کتابخانه نامعتبر است؛ نمونه: rubpy یا requests>=2.31")
