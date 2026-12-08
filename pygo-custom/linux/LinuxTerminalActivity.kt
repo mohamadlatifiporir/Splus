@@ -49,7 +49,7 @@ import java.security.MessageDigest
 import android.system.ErrnoException
 import android.system.OsConstants
 
-private object PyGoLinuxRuntime {
+internal object PyGoLinuxRuntime {
     private data class RootfsConfig(
         val abi: String,
         val fileName: String,
@@ -86,6 +86,7 @@ private object PyGoLinuxRuntime {
     @Volatile var process: Process? = null
         private set
     @Volatile private var writer: BufferedWriter? = null
+    @Volatile private var queuedPackage: String? = null
     @Volatile var preparing = false
         private set
     var shellReady by mutableStateOf(false)
@@ -317,6 +318,7 @@ private object PyGoLinuxRuntime {
             line == "__PYGO_PYTHON_READY__" -> ui.post {
                 pythonReady = true
                 log("Python لینوکس و pip آماده‌اند.")
+                startQueuedPackageInstall()
             }
             line.startsWith("__PYGO_PIP_DONE__:") -> ui.post {
                 packageInstalling = false
@@ -326,6 +328,7 @@ private object PyGoLinuxRuntime {
                 val code = line.substringAfter(":").trim()
                 if (code == "0") log("نصب کتابخانه با موفقیت پایان یافت.")
                 else log("نصب کتابخانه ناموفق بود؛ کد خروجی pip: " + code)
+                startQueuedPackageInstall()
             }
             else -> {
                 val clean = line.replace(Regex("""\u001B\[[0-?]*[ -/]*[@-~]"""), "").trim()
@@ -369,6 +372,22 @@ private object PyGoLinuxRuntime {
                 quoted + "; __PYGO_RC=\$?; echo __PYGO_PIP_DONE__:\$__PYGO_RC"
         )
         return true
+    }
+
+    fun queuePackageInstall(rawSpec: String) {
+        val spec = rawSpec.trim()
+        if (spec.isBlank()) {
+            log("نام کتابخانه را وارد کن.")
+            return
+        }
+        queuedPackage = spec
+        if (pythonReady) startQueuedPackageInstall()
+    }
+
+    private fun startQueuedPackageInstall() {
+        if (!pythonReady || packageInstalling || process?.isAlive != true) return
+        val spec = queuedPackage ?: return
+        if (installPackages(spec)) queuedPackage = null
     }
 
     private fun download(dest: File, config: RootfsConfig) {
@@ -486,14 +505,19 @@ private object PyGoLinuxRuntime {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun normalizeRootfsPath(raw: String, base: String = "", rejectParentTraversal: Boolean = false): String {
+    private fun normalizeRootfsPath(raw: String, base: String = ""): String {
         val parts = mutableListOf<String>()
         if (!raw.startsWith("/")) parts.addAll(base.split('/').filter { it.isNotBlank() })
         raw.replace('\\', '/').split('/').forEach { segment ->
             when (segment) {
                 "", "." -> Unit
                 ".." -> {
-                    if (rejectParentTraversal || parts.isEmpty()) throw IOException("مسیر خارج از ریشهٔ Debian در آرشیو: " + raw)
+                    // Relative links such as ../../lib inside usr/share are valid.
+                    // Pop one guest path segment and reject only an actual escape
+                    // above the Debian root (an empty segment stack).
+                    if (parts.isEmpty()) {
+                        throw IOException("پیوند یا مسیر آرشیو تلاش می‌کند از ریشهٔ Debian خارج شود: " + raw)
+                    }
                     parts.removeAt(parts.lastIndex)
                 }
                 else -> {
@@ -506,7 +530,7 @@ private object PyGoLinuxRuntime {
     }
 
     private fun resolveMappedPath(rawPath: String, symlinks: Map<String, String>, followFinal: Boolean = true): String {
-        var path = normalizeRootfsPath(rawPath, rejectParentTraversal = true)
+        var path = normalizeRootfsPath(rawPath)
         repeat(64) {
             val segments = path.split('/').filter { it.isNotBlank() }
             var replaced = false
@@ -515,7 +539,7 @@ private object PyGoLinuxRuntime {
                 val target = symlinks[key] ?: continue
                 if (index == segments.lastIndex && !followFinal) continue
                 val remainder = segments.drop(index + 1).joinToString("/")
-                path = normalizeRootfsPath(if (remainder.isBlank()) target else target + "/" + remainder, rejectParentTraversal = true)
+                path = normalizeRootfsPath(if (remainder.isBlank()) target else target + "/" + remainder)
                 replaced = true
                 break
             }
@@ -525,7 +549,7 @@ private object PyGoLinuxRuntime {
     }
 
     private fun resolveInstalledPath(root: File, rawPath: String): File {
-        var relative = normalizeRootfsPath(rawPath, rejectParentTraversal = true)
+        var relative = normalizeRootfsPath(rawPath)
         val rootAbsolute = root.absoluteFile
         repeat(64) {
             val segments = relative.split('/').filter { it.isNotBlank() }
@@ -540,7 +564,7 @@ private object PyGoLinuxRuntime {
                 val parent = segments.take(index).joinToString("/")
                 val target = normalizeRootfsPath(rawTarget, parent)
                 val remainder = segments.drop(index + 1).joinToString("/")
-                relative = normalizeRootfsPath(if (remainder.isBlank()) target else target + "/" + remainder, rejectParentTraversal = true)
+                relative = normalizeRootfsPath(if (remainder.isBlank()) target else target + "/" + remainder)
                 replaced = true
                 break
             }
@@ -557,7 +581,7 @@ private object PyGoLinuxRuntime {
         TarArchiveInputStream(GzipCompressorInputStream(archive.inputStream())).use { tar ->
             var entry = tar.nextTarEntry
             while (entry != null) {
-                val name = normalizeRootfsPath(entry.name, rejectParentTraversal = true)
+                val name = normalizeRootfsPath(entry.name)
                 if (entry.isSymbolicLink && name.isNotBlank()) {
                     symbolicRecords.add(SymbolicLinkRecord(name, entry.linkName))
                 }
@@ -588,13 +612,13 @@ private object PyGoLinuxRuntime {
         TarArchiveInputStream(GzipCompressorInputStream(archive.inputStream())).use { tar ->
             var entry = tar.nextTarEntry
             while (entry != null) {
-                val archivePath = normalizeRootfsPath(entry.name, rejectParentTraversal = true)
+                val archivePath = normalizeRootfsPath(entry.name)
                 if (archivePath.isNotBlank()) {
                     when {
                         entry.isSymbolicLink -> Unit
                         entry.isLink -> {
                             val destination = resolveMappedPath(archivePath, symlinkMap, true)
-                            val targetArchive = normalizeRootfsPath(entry.linkName, rejectParentTraversal = true)
+                            val targetArchive = normalizeRootfsPath(entry.linkName)
                             val target = resolveMappedPath(targetArchive, symlinkMap, true)
                             hardLinks.add(HardLinkOutput(destination, target, entry.mode.toInt() and 0xFFF))
                         }
@@ -780,14 +804,14 @@ private object PyGoLinuxRuntime {
 }
 
 @Composable
-fun LinuxTerminalScreen(currentFile: String? = null) {
+fun LinuxTerminalScreen(currentFile: String? = null, initialPackage: String? = null) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var command by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var help by remember { mutableStateOf(false) }
-    var packageSpec by remember { mutableStateOf("rubpy") }
+    var packageSpec by remember(initialPackage) { mutableStateOf(initialPackage?.takeIf { it.isNotBlank() } ?: "rubpy") }
     var storageBusy by remember { mutableStateOf(false) }
     var storageMessage by remember { mutableStateOf("") }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
