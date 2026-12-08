@@ -382,8 +382,8 @@ jobs:
 
           if 'applicationId = "ir.latifipor.raspberrypy"' not in app:
               raise SystemExit("Unexpected Android application ID")
-          if 'versionName = "3.7.0"' not in app or "versionCode = 7" not in app:
-              raise SystemExit("PyGo 3.7.0 app version validation failed")
+          if 'versionName = "3.8.0"' not in app or "versionCode = 8" not in app:
+              raise SystemExit("PyGo 3.8.0 app version validation failed")
           if "internal data class PackageInfo" not in main:
               raise SystemExit("PackageInfo visibility validation failed")
           if 'id("org.jetbrains.kotlin.android")' not in app:
@@ -498,7 +498,7 @@ jobs:
       - name: Upload verified PyGo APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PyGo-3.7.0-verified-apk
+          name: PyGo-3.8.0-verified-apk
           path: ${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -553,11 +553,11 @@ jobs:
           set -euo pipefail
           RELEASE_TAG="pygo-v3.8.0"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Updating existing PyGo 3.7.0 release asset"
+            echo "Updating existing PyGo 3.8.0 release asset"
             gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.8.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
             echo "Creating PyGo 3.8.0 Material 3 release"
-            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.7.0.apk" \
+            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.8.0.apk" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "PyGo 3.8.0 — Material 3 Complete" \
