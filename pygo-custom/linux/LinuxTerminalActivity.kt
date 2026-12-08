@@ -124,11 +124,29 @@ class LinuxTerminalActivity : ComponentActivity() {
             archive.delete()
             File(root, "etc/pip.conf").apply {
                 parentFile?.mkdirs()
-                writeText("[global]\nindex-url = $mirror\ntimeout = 30\nretries = 2\n")
+                writeText(
+                    "[global]\n" +
+                    "index-url = $mirror\n" +
+                    "extra-index-url = https://pypi.org/simple\n" +
+                    "timeout = 45\n" +
+                    "retries = 3\n" +
+                    "prefer-binary = true\n"
+                )
             }
             File(root, "root/.bashrc").apply {
                 parentFile?.mkdirs()
-                appendText("\nexport PIP_INDEX_URL='$mirror'\nexport PIP_DEFAULT_TIMEOUT=30\n")
+                appendText(
+                    "\nexport PIP_INDEX_URL='$mirror'\n" +
+                    "export PIP_EXTRA_INDEX_URL='https://pypi.org/simple'\n" +
+                    "export PIP_DEFAULT_TIMEOUT=45\n" +
+                    "export PIP_RETRIES=3\n"
+                )
+            }
+            File(root, "root/.bash_profile").apply {
+                writeText(
+                    "if [ -f ~/.bashrc ]; then . ~/.bashrc; fi\n" +
+                    "if [ -f /root/pygo-venv/bin/activate ]; then . /root/pygo-venv/bin/activate; fi\n"
+                )
             }
         }
         val appFiles = filesDir.absolutePath
@@ -142,7 +160,25 @@ class LinuxTerminalActivity : ComponentActivity() {
         )
         process = ProcessBuilder(command).redirectErrorStream(true).start()
         writer = process!!.outputStream.bufferedWriter()
-        append("Debian آماده شد. نصب pip: apt-get update && apt-get install -y python3 python3-pip")
+        append("Debian ARM64 اجرا شد؛ در حال آماده‌سازی ابزارهای توسعه و Python…")
+        val setupMarker = File(root, "root/.pygo-setup-complete")
+        if (!setupMarker.exists()) {
+            val bootstrap = """
+                export DEBIAN_FRONTEND=noninteractive
+                export PIP_INDEX_URL='$mirror'
+                export PIP_EXTRA_INDEX_URL='https://pypi.org/simple'
+                apt-get update &&
+                apt-get install -y --no-install-recommends ca-certificates python3 python3-venv python3-pip python3-dev build-essential git curl wget pkg-config libffi-dev libssl-dev &&
+                python3 -m venv /root/pygo-venv &&
+                /root/pygo-venv/bin/python -m pip install --upgrade pip setuptools wheel &&
+                touch /root/.pygo-setup-complete &&
+                echo 'PYGO_LINUX_READY: Python, pip, venv, Git, compiler and development headers installed.' ||
+                echo 'PYGO_LINUX_SETUP_FAILED: check apt/pip output above and retry setup manually.'
+            """.trimIndent()
+            writer?.apply { write(bootstrap); newLine(); flush() }
+        } else {
+            append("محیط لینوکس آماده است؛ Python و pip در دسترس‌اند.")
+        }
         Thread {
             process?.inputStream?.bufferedReader()?.useLines { seq -> seq.forEach { append(it) } }
         }.start()
