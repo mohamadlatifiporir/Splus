@@ -116,7 +116,7 @@ private object PyGoLinuxRuntime {
                 catch (e: Throwable) { log("خروجی ترمینال: " + (e.message ?: e.javaClass.simpleName)) }
             }, "PyGo-Linux-Output").apply { isDaemon = true; start() }
             log("Debian ARM64 اجرا شد؛ در حال آماده‌سازی Python و ابزارهای توسعه…")
-            send("export HOME=/root; export PIP_INDEX_URL='" + LIARA + "'; export PIP_DEFAULT_TIMEOUT=60; export PIP_RETRIES=5; if [ ! -f /root/.pygo-setup-complete ]; then (apt-get update && apt-get install -y --no-install-recommends ca-certificates python3 python3-venv python3-pip python3-dev build-essential git curl wget pkg-config cmake ninja-build libffi-dev libssl-dev zlib1g-dev libbz2-dev liblzma-dev libreadline-dev libsqlite3-dev libxml2-dev libxslt1-dev libjpeg62-turbo-dev libpng-dev libfreetype6-dev libopenblas-dev gfortran rustc cargo patchelf && python3 -m venv /root/pygo-venv && /root/pygo-venv/bin/python -m pip install --upgrade pip setuptools wheel meson ninja cmake && touch /root/.pygo-setup-complete && echo 'PYGO_LINUX_READY') || echo 'PYGO_LINUX_SETUP_FAILED: apt/pip خروجی خطا را بررسی کن.'; else echo 'PYGO_LINUX_READY'; fi; if [ -f /root/pygo-venv/bin/activate ]; then . /root/pygo-venv/bin/activate; fi; export PIP_EXTRA_INDEX_URL='https://mirror-pypi.runflare.com/simple https://pypi.iranserver.com/repository/pypi/simple https://pypi.chrepo.ir/simple https://pypi.org/simple'; echo 'PYGO_PROMPT_READY'")
+            send("export HOME=/root; export PIP_INDEX_URL='" + LIARA + "'; export PIP_DEFAULT_TIMEOUT=60; export PIP_RETRIES=5; if [ ! -f /root/.pygo-setup-complete ]; then (apt-get update && apt-get install -y --no-install-recommends ca-certificates python3 python3-venv python3-pip python3-dev build-essential git curl wget pkg-config cmake ninja-build libffi-dev libssl-dev zlib1g-dev libbz2-dev liblzma-dev libreadline-dev libsqlite3-dev libxml2-dev libxslt1-dev libjpeg62-turbo-dev libpng-dev libfreetype6-dev libopenblas-dev gfortran rustc cargo patchelf && python3 -m venv /root/pygo-venv && /root/pygo-venv/bin/python -m pip install --upgrade pip setuptools wheel meson ninja cmake && touch /root/.pygo-setup-complete && echo 'PYGO_LINUX_READY') || echo 'PYGO_LINUX_SETUP_FAILED: apt/pip خروجی خطا را بررسی کن.'; else echo 'PYGO_LINUX_READY'; fi; if [ -f /root/pygo-venv/bin/activate ]; then . /root/pygo-venv/bin/activate; fi; export PIP_EXTRA_INDEX_URL='https://mirror-pypi.runflare.com/simple https://mirror2.chabokan.net/pypi/simple/ https://pypi.iranserver.com/repository/pypi/simple https://pypi.chrepo.ir/simple https://pypi.devneeds.ir/simple/ https://mirror.rasanegaar.com/pypi/simple/ https://pypi.org/simple'; echo 'PYGO_PROMPT_READY'")
             log("آماده‌سازی اولیه در جریان است؛ منتظر پیام PYGO_LINUX_READY بمان.")
         } finally { preparing = false }
     }
@@ -249,23 +249,24 @@ private object PyGoLinuxRuntime {
             val old = f.readText()
             val next = old.replace("deb.debian.org/debian", "mirror.famaserver.com/debian")
                 .replace("ftp.debian.org/debian", "mirror.famaserver.com/debian")
-                .replace("http://security.debian.org/debian-security", "https://mirror.famaserver.com/debian-security")
-                .replace("https://security.debian.org/debian-security", "https://mirror.famaserver.com/debian-security")
             if (old != next) f.writeText(next)
         }
         File(root, "etc/pip.conf").apply {
             parentFile?.mkdirs()
             writeText("[global]\nindex-url = " + LIARA + "\n" +
                 "extra-index-url = https://mirror-pypi.runflare.com/simple\n" +
+                "    https://mirror2.chabokan.net/pypi/simple/\n" +
                 "    https://pypi.iranserver.com/repository/pypi/simple\n" +
                 "    https://pypi.chrepo.ir/simple\n" +
+                "    https://pypi.devneeds.ir/simple/\n" +
+                "    https://mirror.rasanegaar.com/pypi/simple/\n" +
                 "    https://pypi.org/simple\n" +
                 "timeout = 60\nretries = 5\nprefer-binary = true\n")
         }
         File(root, "root/.bashrc").apply {
             parentFile?.mkdirs()
             writeText("export PIP_INDEX_URL='" + LIARA + "'\n" +
-                "export PIP_EXTRA_INDEX_URL='https://mirror-pypi.runflare.com/simple https://pypi.iranserver.com/repository/pypi/simple https://pypi.chrepo.ir/simple https://pypi.org/simple'\n" +
+                "export PIP_EXTRA_INDEX_URL='https://mirror-pypi.runflare.com/simple https://mirror2.chabokan.net/pypi/simple/ https://pypi.iranserver.com/repository/pypi/simple https://pypi.chrepo.ir/simple https://pypi.devneeds.ir/simple/ https://mirror.rasanegaar.com/pypi/simple/ https://pypi.org/simple'\n" +
                 "export PIP_DEFAULT_TIMEOUT=60\nexport PIP_RETRIES=5\n")
         }
         File(root, "root/.bash_profile").writeText("if [ -f ~/.bashrc ]; then . ~/.bashrc; fi\n" +
