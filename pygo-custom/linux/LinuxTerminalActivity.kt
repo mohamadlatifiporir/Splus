@@ -767,7 +767,14 @@ private object PyGoLinuxRuntime {
     fun stop() {
         try { writer?.write("exit\n"); writer?.flush() } catch (_: Throwable) {}
         try { process?.destroy() } catch (_: Throwable) {}
-        process = null; writer = null
+        process = null
+        writer = null
+        shellReady = false
+        pythonReady = false
+        packageInstalling = false
+        pipProgressKnown = false
+        pipProgress = 0f
+        pipProgressLabel = ""
         log("Debian متوقف شد.")
     }
 }
