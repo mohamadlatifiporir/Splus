@@ -94,6 +94,12 @@ private object PyGoLinuxRuntime {
         private set
     var downloadProgress by mutableFloatStateOf(0f)
         private set
+    var pipProgress by mutableFloatStateOf(0f)
+        private set
+    var pipProgressKnown by mutableStateOf(false)
+        private set
+    var pipProgressLabel by mutableStateOf("")
+        private set
 
     private fun selectRootfsConfig(): RootfsConfig {
         for (abi in Build.SUPPORTED_ABIS) {
@@ -310,11 +316,27 @@ private object PyGoLinuxRuntime {
             }
             line.startsWith("__PYGO_PIP_DONE__:") -> ui.post {
                 packageInstalling = false
+                pipProgressKnown = false
+                pipProgress = 0f
+                pipProgressLabel = ""
                 val code = line.substringAfter(":").trim()
                 if (code == "0") log("نصب کتابخانه با موفقیت پایان یافت.")
                 else log("نصب کتابخانه ناموفق بود؛ کد خروجی pip: " + code)
             }
-            else -> log(line)
+            else -> {
+                val clean = line.replace(Regex("""\u001B\[[0-?]*[ -/]*[@-~]"""), "").trim()
+                val progress = Regex("""(?i)([0-9]+(?:\.[0-9]+)?)\s*/\s*([0-9]+(?:\.[0-9]+)?)\s*(B|kB|MB|GB)""").find(clean)
+                if (progress != null) {
+                    val current = progress.groupValues[1].toFloatOrNull() ?: 0f
+                    val total = progress.groupValues[2].toFloatOrNull() ?: 0f
+                    if (total > 0f) ui.post {
+                        pipProgress = (current / total).coerceIn(0f, 1f)
+                        pipProgressKnown = true
+                        pipProgressLabel = clean.take(180)
+                    }
+                }
+                log(clean.ifBlank { line })
+            }
         }
     }
 
@@ -335,6 +357,9 @@ private object PyGoLinuxRuntime {
         }
         val quoted = specs.joinToString(" ") { "'" + it.replace("'", "'\\''") + "'" }
         packageInstalling = true
+        pipProgressKnown = false
+        pipProgress = 0f
+        pipProgressLabel = ""
         send(
             "python -m pip install --progress-bar on --prefer-binary --retries 5 --timeout 60 " +
                 quoted + "; __PYGO_RC=\$?; echo __PYGO_PIP_DONE__:\$__PYGO_RC"
@@ -759,7 +784,12 @@ fun LinuxTerminalScreen(currentFile: String? = null) {
                     storageMessage = "پوشه متصل شد؛ " + copied + " مورد در /mnt/storage"
                     PyGoLinuxRuntime.log(storageMessage)
                     if (PyGoLinuxRuntime.process?.isAlive == true) {
-                        PyGoLinuxRuntime.log("برای اتصال پوشه به ترمینال فعال، Debian را متوقف و دوباره راه‌اندازی کن.")
+                        PyGoLinuxRuntime.log("در حال اتصال پوشه و راه‌اندازی مجدد Debian…")
+                        withContext(Dispatchers.IO) {
+                            PyGoLinuxRuntime.stop()
+                            PyGoLinuxRuntime.start(context)
+                        }
+                        storageMessage = "پوشه متصل شد و Debian دوباره راه‌اندازی شد."
                     }
                 } catch (failure: Throwable) {
                     storageMessage = "دسترسی پوشه ناموفق بود: " + (failure.message ?: failure.javaClass.simpleName)
@@ -862,8 +892,13 @@ fun LinuxTerminalScreen(currentFile: String? = null) {
                     Text("پس از آماده‌شدن Python لینوکس، امکان نصب فعال می‌شود.", color = Color(0xFFCEC4D6), fontSize = 10.sp)
                 }
                 if (PyGoLinuxRuntime.packageInstalling) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    Text("pip در حال دانلود وابستگی‌ها و نصب کتابخانه است…", color = Color(0xFFD0BCFF), fontSize = 11.sp)
+                    if (PyGoLinuxRuntime.pipProgressKnown) {
+                        LinearProgressIndicator(progress = PyGoLinuxRuntime.pipProgress, modifier = Modifier.fillMaxWidth(), color = Color(0xFFD0BCFF), trackColor = Color(0xFF45394F))
+                        Text((PyGoLinuxRuntime.pipProgress * 100).toInt().toString() + "٪ · " + PyGoLinuxRuntime.pipProgressLabel, color = Color(0xFFD0BCFF), fontSize = 10.sp)
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text("pip در حال دریافت اطلاعات و وابستگی‌هاست…", color = Color(0xFFD0BCFF), fontSize = 11.sp)
+                    }
                 }
             }
         }
