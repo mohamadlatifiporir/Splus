@@ -249,7 +249,7 @@ linux_gradle = root / "app/build.gradle.kts"
 linux_build = linux_gradle.read_text(encoding="utf-8")
 linux_dependency = '    implementation("org.apache.commons:commons-compress:1.27.1")'
 if linux_dependency not in linux_build:
-    linux_build = linux_build.replace("dependencies {", "dependencies {\\n" + linux_dependency, 1)
+    linux_build = linux_build.replace("dependencies {", "dependencies {\n" + linux_dependency, 1)
     linux_gradle.write_text(linux_build, encoding="utf-8")
 
 manifest_path = root / "app/src/main/AndroidManifest.xml"
@@ -258,7 +258,7 @@ activity_line = '        <activity android:name=".LinuxTerminalActivity" android
 if activity_line not in manifest:
     if "</application>" not in manifest:
         raise SystemExit("Android manifest application closing tag missing")
-    manifest = manifest.replace("</application>", activity_line + "\\n    </application>", 1)
+    manifest = manifest.replace("</application>", activity_line + "\n    </application>", 1)
     manifest_path.write_text(manifest, encoding="utf-8")
 
 p.write_text(s,encoding='utf-8')
