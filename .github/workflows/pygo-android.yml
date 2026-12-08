@@ -627,15 +627,25 @@ jobs:
         run: |
           set -euo pipefail
           timeout 780s docker run --rm --platform linux/arm64/v8 \
-            -e PIP_INDEX_URL='https://package-mirror.liara.ir/repository/pypi/simple' \
-            -e PIP_EXTRA_INDEX_URL='https://pypi.org/simple https://mirror-pypi.runflare.com/simple https://mirror2.chabokan.net/pypi/simple/' \
+            -e PIP_INDEX_URL='https://pypi.org/simple' \
+            -e PIP_DEFAULT_TIMEOUT=20 \
+            -e PIP_RETRIES=1 \
             python:3.11-slim-bookworm bash -lc '
               set -euo pipefail
               apt-get update -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 -o Acquire::Retries=2
               apt-get install -y --no-install-recommends build-essential python3-dev ca-certificates
               python -m venv /tmp/pygo-test
               . /tmp/pygo-test/bin/activate
-              python -m pip install --upgrade pip setuptools wheel
-              python -m pip install --prefer-binary --retries 5 --timeout 60 rubpy==7.1.28
+              indexes="https://pypi.org/simple https://mirror-pypi.runflare.com/simple https://mirror2.chabokan.net/pypi/simple/ https://package-mirror.liara.ir/repository/pypi/simple"
+              installed=0
+              for index in $indexes; do
+                echo "[PyGo pip smoke] Trying $index"
+                if python -m pip install --disable-pip-version-check --prefer-binary --retries 1 --timeout 20 --index-url "$index" rubpy==7.1.28 pycryptodome; then
+                  installed=1
+                  break
+                fi
+                echo "[PyGo pip smoke] Source failed; trying next mirror."
+              done
+              test "$installed" -eq 1
               python -c "from Crypto.Cipher import AES; import rubpy; print(\"RUBPY_ARM64_OK\", AES.block_size, getattr(rubpy, \"__version__\", \"installed\"))"
             '
