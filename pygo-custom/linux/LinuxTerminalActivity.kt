@@ -87,7 +87,7 @@ private object PyGoLinuxRuntime {
             val dir = File(context.filesDir, "linux")
             val root = File(dir, "debian")
             val marker = File(root, ".pygo-rootfs-verified")
-            if (!marker.isFile || !File(root, "bin/bash").isFile || !File(root, "usr/bin/env").isFile) {
+            if (!marker.isFile || marker.readText().trim() != HASH + ":extract-v2" || !File(root, "bin/bash").isFile || !File(root, "usr/bin/env").isFile) {
                 val archive = File(dir, "debian-rootfs.tar.gz")
                 dir.mkdirs()
                 download(archive)
@@ -97,7 +97,7 @@ private object PyGoLinuxRuntime {
                 log("SHA-512 تأیید شد؛ استخراج Debian شروع شد.")
                 extract(archive, temp)
                 check(File(temp, "bin/bash").isFile && File(temp, "usr/bin/env").isFile) { "فایل‌های اصلی Debian ناقص هستند." }
-                File(temp, ".pygo-rootfs-verified").writeText(HASH)
+                File(temp, ".pygo-rootfs-verified").writeText(HASH + ":extract-v2")
                 if (root.exists() && !root.deleteRecursively()) throw IOException("پاک‌کردن نصب ناقص Debian ناموفق بود.")
                 check(temp.renameTo(root)) { "انتقال Debian استخراج‌شده ناموفق بود." }
                 archive.delete()
@@ -105,15 +105,53 @@ private object PyGoLinuxRuntime {
             } else log("Debian نصب‌شده و تأییدشده است.")
 
             configure(root)
+            val prootTmp = File(context.cacheDir, "pygo-proot-tmp").apply {
+                if (!exists() && !mkdirs()) throw IOException("ساخت پوشه موقت PRoot ناموفق بود: " + absolutePath)
+                setReadable(true, true); setWritable(true, true); setExecutable(true, true)
+                check(canRead() && canWrite() && canExecute()) { "مسیر موقت PRoot دسترسی کامل ندارد: " + absolutePath }
+            }
+            val envBinary = File(root, "usr/bin/env")
+            check(envBinary.isFile) { "فایل /usr/bin/env در Debian وجود ندارد." }
+            envBinary.setExecutable(true, false)
+            val loaderCandidates = listOf(
+                File(root, "lib/ld-linux-aarch64.so.1"),
+                File(root, "lib64/ld-linux-aarch64.so.1"),
+                File(root, "usr/lib/ld-linux-aarch64.so.1")
+            )
+            check(loaderCandidates.any { it.exists() }) {
+                "لودر ARM64 در Debian پیدا نشد؛ استخراج ریشه ناقص است. Debian را دوباره راه‌اندازی کن."
+            }
+            val probeArgs = listOf(
+                proot.absolutePath, "--link2symlink", "-0", "-r", root.absolutePath,
+                "-b", "/dev", "-b", "/proc", "-b", "/sys",
+                "-b", prootTmp.absolutePath + ":/tmp",
+                "-w", "/root", "/usr/bin/env", "true"
+            )
+            val probe = ProcessBuilder(probeArgs).redirectErrorStream(true).apply {
+                environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
+                environment()["TMPDIR"] = prootTmp.absolutePath
+            }.start()
+            val probeOutput = probe.inputStream.bufferedReader().use { it.readText() }
+            val probeExit = probe.waitFor()
+            check(probeExit == 0) {
+                "آزمون اجرای Debian ناموفق شد (exit=" + probeExit + "). مسیر موقت: " +
+                    prootTmp.absolutePath + "\\n" + probeOutput
+            }
+            log("آزمون PRoot و /usr/bin/env موفق بود.")
             val args = listOf(
                 proot.absolutePath, "--link2symlink", "-0", "-r", root.absolutePath,
                 "-b", "/dev", "-b", "/proc", "-b", "/sys",
+                "-b", prootTmp.absolutePath + ":/tmp",
                 "-b", context.filesDir.absolutePath + ":/mnt/pygo", "-w", "/root",
                 "/usr/bin/env", "-i", "HOME=/root", "TERM=xterm-256color", "LANG=C.UTF-8",
                 "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "TMPDIR=/tmp", "PROOT_TMP_DIR=/tmp",
                 "PIP_INDEX_URL=" + LIARA, "PIP_DEFAULT_TIMEOUT=60", "/bin/bash", "--noprofile", "--norc"
             )
-            val p = ProcessBuilder(args).redirectErrorStream(true).start()
+            val p = ProcessBuilder(args).redirectErrorStream(true).apply {
+                environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
+                environment()["TMPDIR"] = prootTmp.absolutePath
+            }.start()
             process = p
             writer = p.outputStream.bufferedWriter()
             Thread({
@@ -211,6 +249,7 @@ private object PyGoLinuxRuntime {
     private fun extract(archive: File, root: File) {
         TarArchiveInputStream(GzipCompressorInputStream(archive.inputStream())).use { tar ->
             val base = root.canonicalPath + File.separator
+            val deferredLinks = mutableListOf<Pair<File, File>>()
             var entry = tar.nextTarEntry
             var count = 0
             while (entry != null) {
@@ -223,13 +262,13 @@ private object PyGoLinuxRuntime {
                     }
                     entry.isSymbolicLink -> {
                         out.parentFile?.mkdirs()
-                        if (!out.exists()) Os.symlink(entry.linkName, out.absolutePath)
+                        if (!out.exists() && !out.isSymbolicLink) Os.symlink(entry.linkName, out.absolutePath)
                     }
                     entry.isLink -> {
                         out.parentFile?.mkdirs()
                         val target = File(root, entry.linkName).canonicalFile
-                        check(target.path == root.canonicalPath || target.path.startsWith(base)) { "پیوند ناامن در آرشیو." }
-                        if (target.exists()) Os.link(target.absolutePath, out.absolutePath)
+                        check(target.path == root.canonicalPath || target.path.startsWith(base)) { "پیوند سخت‌افزاری ناامن در آرشیو." }
+                        deferredLinks.add(out to target)
                     }
                     entry.isFile -> {
                         out.parentFile?.mkdirs()
@@ -242,7 +281,20 @@ private object PyGoLinuxRuntime {
                 if (count % 5000 == 0) log("استخراج Debian: " + count + " ورودی")
                 entry = tar.nextTarEntry
             }
+            deferredLinks.forEach { (out, target) ->
+                check(target.exists()) { "هدف پیوند سخت‌افزاری Debian پیدا نشد: " + target.absolutePath }
+                if (!out.exists()) {
+                    try { Os.link(target.absolutePath, out.absolutePath) }
+                    catch (_: Throwable) {
+                        target.inputStream().use { input -> FileOutputStream(out).use { output -> input.copyTo(output) } }
+                        out.setReadable(true, false); out.setWritable(true, true)
+                        out.setExecutable(target.canExecute(), false)
+                    }
+                }
+            }
             check(count > 1000) { "آرشیو Debian خالی یا ناقص است." }
+            check(File(root, "usr/bin/env").isFile) { "فایل /usr/bin/env پس از استخراج موجود نیست." }
+            check(File(root, "bin/bash").isFile) { "فایل /bin/bash پس از استخراج موجود نیست." }
         }
     }
 
