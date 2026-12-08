@@ -352,7 +352,7 @@ internal object PyGoLinuxRuntime {
                     "|| echo 'PYGO_LINUX_SETUP_FAILED: apt یا آماده‌سازی Python ناموفق بود.'; " +
                     "fi; " +
                     "if [ -x /root/pygo-venv/bin/python ]; then " +
-                    "for name in pip pip3 pygo-pip; do printf '#!/bin/sh\\nexec /root/pygo-venv/bin/python /root/pygo-pip.py \\"$@\\"\\n' > /root/pygo-venv/bin/$name; chmod 755 /root/pygo-venv/bin/$name; done; " +
+                    "for name in pip pip3 pygo-pip; do printf '%s\\\\n' '#!/bin/sh' 'exec /root/pygo-venv/bin/python /root/pygo-pip.py \\"\\$@\\"' > /root/pygo-venv/bin/$name; chmod 755 /root/pygo-venv/bin/$name; done; " +
                     "if [ ! -f /root/.pygo-setup-complete ]; then " +
                     "/root/pygo-venv/bin/pygo-pip install --upgrade pip setuptools wheel meson ninja cmake && touch /root/.pygo-setup-complete && echo __PYGO_PYTHON_READY__ " +
                     "|| echo 'PYGO_LINUX_SETUP_FAILED: نصب ابزارهای Python ناموفق بود.'; " +
