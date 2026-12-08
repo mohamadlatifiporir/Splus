@@ -146,6 +146,36 @@ jobs:
             fi
           done
           test "$VERIFIED" -eq 1
+          python - "$ROOTFS" <<'PY'
+          import posixpath
+          import sys
+          import tarfile
+
+          def guest_path(path, base=""):
+              parts = [] if path.startswith("/") else [part for part in base.split("/") if part and part != "."]
+              for part in path.replace("\\\\", "/").split("/"):
+                  if part in ("", "."):
+                      continue
+                  if part == "..":
+                      if not parts:
+                          raise SystemExit("Debian archive contains a link/path escaping its root: " + path)
+                      parts.pop()
+                  else:
+                      parts.append(part)
+              return "/".join(parts)
+
+          checked = 0
+          with tarfile.open(sys.argv[1], "r:gz") as archive:
+              for item in archive:
+                  name = guest_path(item.name)
+                  if item.issym():
+                      guest_path(item.linkname, posixpath.dirname(name))
+                      checked += 1
+                  elif item.islnk():
+                      guest_path(item.linkname)
+                      checked += 1
+          print("Debian ARM64 archive paths verified; checked", checked, "symlink/hardlink targets.")
+          PY
           TAG="pygo-linux-rootfs-v1"
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "PyGo Debian ARM64 rootfs" --notes "Debian ARM64 root filesystem mirrored for PyGo. SHA-512 verified against TermuxPRoot/root.images."
