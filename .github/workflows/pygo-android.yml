@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - build/raspberrypy-apk
+      - fix/pygo-linux-runtime-iran
     paths:
       - pygo-custom/**
       - .github/workflows/pygo-android.yml
@@ -14,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    name: Build PyGo 3.6.0 Material 3 Android app
+    name: Build PyGo 3.7.0 Material 3 Android app
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -68,39 +69,88 @@ jobs:
           mkdir -p "$TARGET"
           cp pygo-custom/overrides/PyGoEnhancements.kt "$TARGET/PyGoEnhancements.kt"
           python pygo-custom/apply-enhancements.py "$ROOT"
+          python pygo-custom/patch-linux.py "$ROOT"
           test -s "$TARGET/PyGoEnhancements.kt"
           grep -q 'PythonSyntaxTransformation()' "$TARGET/MainActivity.kt"
           grep -q 'onOpenExternalFile' "$TARGET/MainActivity.kt"
+          grep -q 'LinuxTerminalScreen' "$TARGET/MainActivity.kt"
 
-      - name: Add Vazirmatn font and project icon
+      - name: Bundle Vazirmatn variable font and project icon
         shell: bash
         run: |
           set -euo pipefail
           ROOT="$RUNNER_TEMP/PyGo"
-          mkdir -p "$ROOT/app/src/main/res/font" "$ROOT/app/src/main/res/drawable-nodpi" "$ROOT/app/src/main/assets"
-          curl -fsSL 'https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap' -H 'User-Agent: Mozilla/5.0' -o "$ROOT/app/src/main/assets/vazirmatn-google-fonts.css"
-          grep -q 'fonts.gstatic.com' "$ROOT/app/src/main/assets/vazirmatn-google-fonts.css"
-          curl -fsSL 'https://fonts.gstatic.com/s/vazirmatn/v16/Dxx78j6PP2D_kU2muijPEe1n2vVbfJRklWgzOReZ72DF_QY.ttf' -o "$ROOT/app/src/main/res/font/vazirmatn_regular.ttf"
-          curl -fsSL 'https://fonts.gstatic.com/s/vazirmatn/v16/Dxx78j6PP2D_kU2muijPEe1n2vVbfJRklVozOReZ72DF_QY.ttf' -o "$ROOT/app/src/main/res/font/vazirmatn_medium.ttf"
-          curl -fsSL 'https://raw.githubusercontent.com/mohamadlatifiporir/Splus/main/Vazirmatn-Bold%281%29.ttf' -o "$ROOT/app/src/main/res/font/vazirmatn_bold.ttf"
-          curl -fsSL 'https://raw.githubusercontent.com/mohamadlatifiporir/Splus/main/Interlocking%20Black%20PG%20Monogram.png' -o "$ROOT/app/src/main/res/drawable-nodpi/pygo_brand.png"
+          mkdir -p "$ROOT/app/src/main/res/font" "$ROOT/app/src/main/res/drawable-nodpi"
+          FONT="$RUNNER_TEMP/Vazirmatn-wght.ttf"
+          FONT_OK=0
+          for URL in \
+            'https://raw.githubusercontent.com/google/fonts/main/ofl/vazirmatn/Vazirmatn%5Bwght%5D.ttf' \
+            'https://ghfast.top/https://raw.githubusercontent.com/google/fonts/main/ofl/vazirmatn/Vazirmatn%5Bwght%5D.ttf' \
+            'https://ghproxy.net/https://raw.githubusercontent.com/google/fonts/main/ofl/vazirmatn/Vazirmatn%5Bwght%5D.ttf'; do
+            if curl -fL --retry 2 --retry-all-errors --connect-timeout 20 --max-time 180 "$URL" -o "$FONT"; then
+              if [ "$(wc -c < "$FONT")" -gt 200000 ]; then FONT_OK=1; break; fi
+            fi
+          done
+          test "$FONT_OK" -eq 1
+          file "$FONT" | grep -qi 'TrueType'
+          cp "$FONT" "$ROOT/app/src/main/res/font/vazirmatn_regular.ttf"
+          cp "$FONT" "$ROOT/app/src/main/res/font/vazirmatn_medium.ttf"
+          cp "$FONT" "$ROOT/app/src/main/res/font/vazirmatn_bold.ttf"
+          curl -fL --retry 4 --retry-all-errors --connect-timeout 20 --max-time 180 'https://raw.githubusercontent.com/mohamadlatifiporir/Splus/main/Interlocking%20Black%20PG%20Monogram.png' -o "$ROOT/app/src/main/res/drawable-nodpi/pygo_brand.png" || \
+            curl -fL --retry 4 --retry-all-errors --connect-timeout 20 --max-time 180 'https://ghfast.top/https://raw.githubusercontent.com/mohamadlatifiporir/Splus/main/Interlocking%20Black%20PG%20Monogram.png' -o "$ROOT/app/src/main/res/drawable-nodpi/pygo_brand.png"
           test -s "$ROOT/app/src/main/res/font/vazirmatn_regular.ttf"
           test -s "$ROOT/app/src/main/res/font/vazirmatn_medium.ttf"
           test -s "$ROOT/app/src/main/res/font/vazirmatn_bold.ttf"
           test -s "$ROOT/app/src/main/res/drawable-nodpi/pygo_brand.png"
-          file "$ROOT/app/src/main/res/font/vazirmatn_bold.ttf" | grep -qi 'TrueType'
 
-      - name: Stage static PRoot executable for ARM64 Android
+      - name: Stage architecture-specific PRoot as executable native libraries
         shell: bash
         run: |
           set -euo pipefail
           ROOT="$RUNNER_TEMP/PyGo"
-          mkdir -p "$ROOT/app/src/main/assets/proot"
-          curl -fL --retry 3 'https://github.com/proot-me/PRoot/releases/download/v5.3.0/proot-v5.3.0-aarch64-static' -o "$ROOT/app/src/main/assets/proot/aarch64"
-          chmod 755 "$ROOT/app/src/main/assets/proot/aarch64"
-          readelf -h "$ROOT/app/src/main/assets/proot/aarch64" | grep -q 'AArch64'
-          sha256sum "$ROOT/app/src/main/assets/proot/aarch64"
+          JNI="$ROOT/app/src/main/jniLibs"
+          mkdir -p "$JNI/arm64-v8a" "$JNI/armeabi-v7a" "$JNI/x86_64"
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 20 --max-time 300 'https://github.com/proot-me/PRoot/releases/download/v5.3.0/proot-v5.3.0-aarch64-static' -o "$JNI/arm64-v8a/libproot.so"
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 20 --max-time 300 'https://github.com/proot-me/PRoot/releases/download/v5.3.0/proot-v5.3.0-arm-static' -o "$JNI/armeabi-v7a/libproot.so"
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 20 --max-time 300 'https://github.com/proot-me/PRoot/releases/download/v5.3.0/proot-v5.3.0-x86_64-static' -o "$JNI/x86_64/libproot.so"
+          chmod 755 "$JNI/arm64-v8a/libproot.so" "$JNI/armeabi-v7a/libproot.so" "$JNI/x86_64/libproot.so"
+          readelf -h "$JNI/arm64-v8a/libproot.so" | grep -q 'AArch64'
+          readelf -h "$JNI/armeabi-v7a/libproot.so" | grep -q 'ARM'
+          readelf -h "$JNI/x86_64/libproot.so" | grep -q 'Advanced Micro Devices X86-64'
+          sha256sum "$JNI/arm64-v8a/libproot.so" "$JNI/armeabi-v7a/libproot.so" "$JNI/x86_64/libproot.so"
+          test -s "$JNI/arm64-v8a/libproot.so"
+          test -s "$JNI/armeabi-v7a/libproot.so"
+          test -s "$JNI/x86_64/libproot.so"
 
+      - name: Publish verified Debian rootfs mirror for Iran-friendly downloads
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOTFS="$RUNNER_TEMP/debian.aarch64.stable.tar.gz"
+          EXPECTED_SIZE=96810656
+          EXPECTED_SHA512=eb6ea1bb9bb48320b11f39eaeaef31c970722792a1c4d13a65b858d7c7a225a9b46d99118c1f76f8269ce11ef780a3001d560f8533968527c5259951d4ad6568
+          VERIFIED=0
+          for URL in \
+            'https://raw.githubusercontent.com/TermuxPRoot/root.images/master/debian.aarch64.stable.tar.gz' \
+            'https://ghfast.top/https://raw.githubusercontent.com/TermuxPRoot/root.images/master/debian.aarch64.stable.tar.gz' \
+            'https://ghproxy.net/https://raw.githubusercontent.com/TermuxPRoot/root.images/master/debian.aarch64.stable.tar.gz'; do
+            rm -f "$ROOTFS"
+            if curl -fL --retry 5 --retry-all-errors --connect-timeout 25 --max-time 1800 "$URL" -o "$ROOTFS"; then
+              ACTUAL_SIZE="$(wc -c < "$ROOTFS")"
+              ACTUAL_HASH="$(sha512sum "$ROOTFS" | awk '{print $1}')"
+              if [ "$ACTUAL_SIZE" = "$EXPECTED_SIZE" ] && [ "$ACTUAL_HASH" = "$EXPECTED_SHA512" ]; then VERIFIED=1; break; fi
+              echo "Mirror source returned an invalid Debian archive; trying the next URL."
+            fi
+          done
+          test "$VERIFIED" -eq 1
+          TAG="pygo-linux-rootfs-v1"
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "PyGo Debian ARM64 rootfs" --notes "Debian ARM64 root filesystem mirrored for PyGo. SHA-512 verified against TermuxPRoot/root.images."
+          fi
+          gh release upload "$TAG" "$ROOTFS#debian.aarch64.stable.tar.gz" --clobber --repo "$GITHUB_REPOSITORY"
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
@@ -164,13 +214,13 @@ jobs:
               raise SystemExit("Could not remove debug application ID suffix")
           app, version_name_count = re.subn(
               r'versionName\s*=\s*"[^"]+"',
-              'versionName = "3.6.0"',
+              'versionName = "3.7.0"',
               app,
               count=1,
           )
           app, version_code_count = re.subn(
               r'versionCode\s*=\s*\d+',
-              'versionCode = 6',
+              'versionCode = 7',
               app,
               count=1,
           )
@@ -313,8 +363,8 @@ jobs:
 
           if 'applicationId = "ir.latifipor.raspberrypy"' not in app:
               raise SystemExit("Unexpected Android application ID")
-          if 'versionName = "3.6.0"' not in app or "versionCode = 6" not in app:
-              raise SystemExit("PyGo 3.6.0 app version validation failed")
+          if 'versionName = "3.7.0"' not in app or "versionCode = 7" not in app:
+              raise SystemExit("PyGo 3.7.0 app version validation failed")
           if "internal data class PackageInfo" not in main:
               raise SystemExit("PackageInfo visibility validation failed")
           if 'id("org.jetbrains.kotlin.android")' not in app:
@@ -346,13 +396,18 @@ jobs:
           unzip -t "$APK" >/dev/null
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | tee "$RUNNER_TEMP/pygo-badging.txt"
-          grep -q "package: name='ir.latifipor.raspberrypy' versionCode='6' versionName='3.6.0'" "$RUNNER_TEMP/pygo-badging.txt"
+          grep -q "package: name='ir.latifipor.raspberrypy' versionCode='7' versionName='3.7.0'" "$RUNNER_TEMP/pygo-badging.txt"
           grep -q "sdkVersion:" "$RUNNER_TEMP/pygo-badging.txt"
           grep "native-code:" "$RUNNER_TEMP/pygo-badging.txt"
           grep -q "arm64-v8a" "$RUNNER_TEMP/pygo-badging.txt"
           grep -q "armeabi-v7a" "$RUNNER_TEMP/pygo-badging.txt"
           grep -q "x86_64" "$RUNNER_TEMP/pygo-badging.txt"
           sha256sum "$APK"
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            unzip -p "$APK" "lib/$ABI/libproot.so" > "$RUNNER_TEMP/libproot-$ABI"
+            test -s "$RUNNER_TEMP/libproot-$ABI"
+          done
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libproot.so'
 
 
       - name: Verify Kotlin launcher and service classes are present in APK DEX
@@ -367,6 +422,7 @@ jobs:
           expected = {
               "Lir/latifipor/raspberrypy/MainActivity;",
               "Lir/latifipor/raspberrypy/PythonRunnerService;",
+              "Lir/latifipor/raspberrypy/LinuxTerminalActivity;",
           }
           def read_uleb128(data, offset):
               value = shift = 0
@@ -423,7 +479,7 @@ jobs:
       - name: Upload verified PyGo APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PyGo-3.6.0-verified-apk
+          name: PyGo-3.7.0-verified-apk
           path: ${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -476,15 +532,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RELEASE_TAG="pygo-v3.6.0"
+          RELEASE_TAG="pygo-v3.7.0"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Updating existing PyGo 3.6.0 release asset"
-            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.6.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
+            echo "Updating existing PyGo 3.7.0 release asset"
+            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.7.0.apk" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            echo "Creating PyGo 3.6.0 Material 3 release"
-            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.6.0.apk" \
+            echo "Creating PyGo 3.7.0 Material 3 release"
+            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.7.0.apk" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "PyGo 3.6.0 — Material 3 Complete" \
-              --notes "PyGo 3.6.0 — complete Persian Material 3 Python studio. Includes local CPython 3.11 via Chaquopy, code editor, local execution, terminal and REPL, pip package manager, workspace and user-selected storage folders, Google Fonts Vazirmatn typography, Liara-first PyPI mirror with PyPI/Chaquopy fallback, selectable themes, and user-initiated foreground script execution. Package, signature, embedded Python runtime, ABI metadata and emulator startup are verified before publishing."
+              --title "PyGo 3.7.0 — Material 3 Complete" \
+              --notes "PyGo 3.7.0 — complete Persian Material 3 Python studio. Includes local CPython 3.11 via Chaquopy, code editor, local execution, terminal and REPL, pip package manager, workspace and user-selected storage folders, Google Fonts Vazirmatn typography, Liara-first PyPI mirror with PyPI/Chaquopy fallback, selectable themes, and user-initiated foreground script execution. Package, signature, embedded Python runtime, ABI metadata and emulator startup are verified before publishing."
           fi
