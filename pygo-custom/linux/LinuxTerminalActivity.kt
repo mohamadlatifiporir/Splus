@@ -79,6 +79,11 @@ private object PyGoLinuxRuntime {
             check(android.os.Build.SUPPORTED_ABIS.any { it == "arm64-v8a" }) { "Debian فعلی برای ARM64 است." }
             val proot = File(context.applicationInfo.nativeLibraryDir, "libproot.so")
             check(proot.isFile && proot.canExecute()) { "PRoot در nativeLibraryDir استخراج نشده است؛ بسته‌بندی native باید فعال باشد." }
+            val probe = ProcessBuilder(proot.absolutePath, "--version").redirectErrorStream(true).start()
+            val probeOutput = probe.inputStream.bufferedReader().use { it.readText() }
+            val probeExit = probe.waitFor()
+            check(probeExit == 0) { "اجرای آزمایشی PRoot شکست خورد (exit=" + probeExit + "): " + probeOutput }
+            log("PRoot قابل اجراست: " + probeOutput.trim())
             val dir = File(context.filesDir, "linux")
             val root = File(dir, "debian")
             val marker = File(root, ".pygo-rootfs-verified")
