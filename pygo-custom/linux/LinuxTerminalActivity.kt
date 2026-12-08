@@ -129,7 +129,9 @@ private object PyGoLinuxRuntime {
                 proot.absolutePath, "--link2symlink", "-0", "-r", root.absolutePath,
                 "-b", "/dev", "-b", "/proc", "-b", "/sys",
                 "-b", prootTmp.absolutePath + ":/tmp",
-                "-w", "/root", "/usr/bin/env", "true"
+                "-w", "/root", "/usr/bin/env", "-i", "HOME=/root",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "TMPDIR=/tmp", "/bin/bash", "-c", "printf PYGO_PROOT_OK"
             )
             val probe = ProcessBuilder(probeArgs).redirectErrorStream(true).apply {
                 environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
@@ -137,11 +139,11 @@ private object PyGoLinuxRuntime {
             }.start()
             val probeOutput = probe.inputStream.bufferedReader().use { it.readText() }
             val probeExit = probe.waitFor()
-            check(probeExit == 0) {
-                "آزمون اجرای Debian ناموفق شد (exit=" + probeExit + "). مسیر موقت: " +
+            check(probeExit == 0 && probeOutput.contains("PYGO_PROOT_OK")) {
+                "آزمون اجرای واقعی Debian ناموفق شد (exit=" + probeExit + "). مسیر موقت: " +
                     prootTmp.absolutePath + "\\n" + probeOutput
             }
-            log("آزمون PRoot و /usr/bin/env موفق بود.")
+            log("آزمون PRoot، /usr/bin/env و /bin/bash موفق بود.")
             val args = listOf(
                 proot.absolutePath, "--link2symlink", "-0", "-r", root.absolutePath,
                 "-b", "/dev", "-b", "/proc", "-b", "/sys",
