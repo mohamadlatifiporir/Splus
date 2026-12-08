@@ -416,7 +416,10 @@ jobs:
           new_install_refresh = """            packageCatalog = withContext(Dispatchers.IO) { PythonRuntime.getPackageCatalog() }
                       packageCatalogLoaded = true
                       snackbars.showSnackbar"""
-          main = replace_once(main, old_install_refresh, new_install_refresh, "post-install package catalog refresh")
+          if old_install_refresh in main:
+              main = replace_once(main, old_install_refresh, new_install_refresh, "post-install package catalog refresh")
+          elif "PyGoLinuxRuntime.queuePackageInstall(requirement)" not in main:
+              raise SystemExit("Neither native Debian package routing nor legacy package catalog refresh was found.")
           main_path.write_text(main)
 
           service_path = root / "app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt"
