@@ -64,7 +64,7 @@ internal object PyGoLinuxRuntime {
 
     private const val LIARA = "https://package-mirror.liara.ir/repository/pypi/simple"
     private const val PIP_FALLBACKS = "https://pypi.org/simple https://mirror-pypi.runflare.com/simple https://mirror2.chabokan.net/pypi/simple/"
-    private const val EXTRACTION_VERSION = "extract-v3"
+    private const val EXTRACTION_VERSION = "extract-v4"
 
     private val rootfsProfiles = mapOf(
         "arm64-v8a" to RootfsConfig(
@@ -573,7 +573,19 @@ internal object PyGoLinuxRuntime {
         throw IOException("پیوند نمادین حلقه‌ای در مسیر Debian: " + rawPath)
     }
 
+    private fun verifyRootfsPathNormalization() {
+        check(normalizeRootfsPath("../../lib", "usr/share/doc/pkg") == "usr/lib") {
+            "مسیر نسبی معتبر داخل Debian درست نرمال‌سازی نشد."
+        }
+        check(normalizeRootfsPath("../..", "usr/share/doc/pkg") == "usr") {
+            "مسیر والد معتبر داخل Debian درست نرمال‌سازی نشد."
+        }
+        val escapeRejected = runCatching { normalizeRootfsPath("../../../etc", "usr") }.isFailure
+        check(escapeRejected) { "مسیر خارج از ریشهٔ Debian باید رد شود." }
+    }
+
     private fun extract(archive: File, root: File, config: RootfsConfig) {
+        verifyRootfsPathNormalization()
         val symbolicRecords = mutableListOf<SymbolicLinkRecord>()
 
         // First pass: index every symlink before extracting payload files. The host
