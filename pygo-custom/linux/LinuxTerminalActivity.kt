@@ -124,6 +124,14 @@ private object PyGoLinuxRuntime {
     private fun download(dest: File) {
         if (dest.isFile && dest.length() == SIZE && hash(dest) == HASH) return
         val part = File(dest.parentFile, dest.name + ".part")
+        // Migrate a partial archive left by the older downloader so it can be resumed.
+        if (dest.isFile && dest.length() < SIZE && !part.exists()) {
+            if (!dest.renameTo(part)) {
+                if (!dest.delete()) throw IOException("پاک‌کردن فایل ناقص Debian ناموفق بود.")
+            }
+        } else if (dest.exists() && dest.length() != SIZE) {
+            dest.delete()
+        }
         if (part.exists() && part.length() == SIZE) {
             if (hash(part) == HASH) { check(part.renameTo(dest)); return } else part.delete()
         }
