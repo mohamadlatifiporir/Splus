@@ -80,18 +80,21 @@ rep('''    val snackbars = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {''','SAF file import')
 rep('''                    }, onOpenFiles = { tab = AppTab.FILES }
 ''','''                    }, onOpenFiles = { tab = AppTab.FILES },
-                    onOpenExternalFile = { externalFilePicker.launch(arrayOf("*/*")) }
+                    onOpenExternalFile = { externalFilePicker.launch(arrayOf("*/*")) },
+                    onOpenLinuxTerminal = { context.startActivity(Intent(context, LinuxTerminalActivity::class.java)) }
 ''','external file callback')
 rep('''    onStop: () -> Unit,
     onOpenFiles: () -> Unit
 ) {''','''    onStop: () -> Unit,
     onOpenFiles: () -> Unit,
-    onOpenExternalFile: () -> Unit
+    onOpenExternalFile: () -> Unit,
+    onOpenLinuxTerminal: () -> Unit
 ) {''','editor signature')
 rep('''            IconButton(onClick = onOpenFiles) { Icon(Icons.Filled.Folder, contentDescription = tr("فایل‌ها", "Files")) }
 ''','''            Row {
                 IconButton(onClick = onOpenExternalFile) { Icon(Icons.Filled.FileOpen, contentDescription = tr("بازکردن فایل از حافظه گوشی", "Open file from device storage")) }
                 IconButton(onClick = onOpenFiles) { Icon(Icons.Filled.Folder, contentDescription = tr("فایل‌های PyGo", "PyGo files")) }
+                TextButton(onClick = onOpenLinuxTerminal) { Text("Linux") }
             }
 ''','external file button')
 rep('textStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp, color = Color(0xFFEAE4F2)),',
@@ -233,6 +236,31 @@ dependency = '    implementation("androidx.documentfile:documentfile:1.0.1")'
 if dependency not in gradle_text:
     gradle_text = gradle_text.replace('dependencies {', 'dependencies {\n'+dependency, 1)
     gradle_path.write_text(gradle_text, encoding='utf-8')
+
+# Add the optional Debian/PRoot Linux terminal activity.
+linux_source = Path("pygo-custom/linux/LinuxTerminalActivity.kt")
+if not linux_source.is_file():
+    raise SystemExit("Missing PyGo Linux terminal source")
+linux_target = root / "app/src/main/java/ir/latifipor/raspberrypy/LinuxTerminalActivity.kt"
+linux_target.parent.mkdir(parents=True, exist_ok=True)
+linux_target.write_text(linux_source.read_text(encoding="utf-8"), encoding="utf-8")
+
+linux_gradle = root / "app/build.gradle.kts"
+linux_build = linux_gradle.read_text(encoding="utf-8")
+linux_dependency = '    implementation("org.apache.commons:commons-compress:1.27.1")'
+if linux_dependency not in linux_build:
+    linux_build = linux_build.replace("dependencies {", "dependencies {\\n" + linux_dependency, 1)
+    linux_gradle.write_text(linux_build, encoding="utf-8")
+
+manifest_path = root / "app/src/main/AndroidManifest.xml"
+manifest = manifest_path.read_text(encoding="utf-8")
+activity_line = '        <activity android:name=".LinuxTerminalActivity" android:exported="false" android:screenOrientation="unspecified" />'
+if activity_line not in manifest:
+    if "</application>" not in manifest:
+        raise SystemExit("Android manifest application closing tag missing")
+    manifest = manifest.replace("</application>", activity_line + "\\n    </application>", 1)
+    manifest_path.write_text(manifest, encoding="utf-8")
+
 p.write_text(s,encoding='utf-8')
 sp=root/'app/src/main/java/ir/latifipor/raspberrypy/PythonRunnerService.kt'
 svc=sp.read_text(encoding='utf-8')
