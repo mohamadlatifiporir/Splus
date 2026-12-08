@@ -201,29 +201,6 @@ jobs:
           test "$ARMV7_VERIFIED" -eq 1
           gh release upload "$TAG" "$ARMV7#debian.armv7l.stable.tar.gz" --clobber --repo "$GITHUB_REPOSITORY"
 
-      - name: Enable ARM64 emulation for native Python package test
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm64
-
-      - name: Verify rubpy and pycryptodome install in Linux ARM64
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker run --rm --platform linux/arm64/v8 \
-            -e PIP_INDEX_URL='https://package-mirror.liara.ir/repository/pypi/simple' \
-            -e PIP_EXTRA_INDEX_URL='https://pypi.org/simple https://mirror-pypi.runflare.com/simple https://mirror2.chabokan.net/pypi/simple/' \
-            python:3.11-slim-bookworm bash -lc '
-              set -euo pipefail
-              apt-get update
-              apt-get install -y --no-install-recommends build-essential python3-dev ca-certificates
-              python -m venv /tmp/pygo-test
-              . /tmp/pygo-test/bin/activate
-              python -m pip install --upgrade pip setuptools wheel
-              python -m pip install --prefer-binary --retries 5 --timeout 60 rubpy==7.1.28
-              python -c "from Crypto.Cipher import AES; import rubpy; print(\"RUBPY_ARM64_OK\", AES.block_size, getattr(rubpy, \"__version__\", \"installed\"))"
-            '
-
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
@@ -620,3 +597,32 @@ jobs:
               --title "PyGo 3.8.1 — Material 3 Complete" \
               --notes "PyGo 3.8.1 — rebuilt Debian rootfs extraction, ARM64/ARMv7 Linux userspace, interactive Bash/Python and full pip installer with live output and Liara-first/PyPI fallback. Includes local CPython 3.11 via Chaquopy, code editor, local execution, terminal and REPL, pip package manager, workspace and user-selected storage folders, Google Fonts Vazirmatn typography, Liara-first PyPI mirror with PyPI/Chaquopy fallback, selectable themes, and user-initiated foreground script execution. Package, signature, embedded Python runtime, ABI metadata and emulator startup are verified before publishing."
           fi
+
+  rubpy_arm64_smoke:
+    name: Verify rubpy and pycryptodome on Linux ARM64
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Enable ARM64 emulation
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Verify rubpy and pycryptodome install in Linux ARM64
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 780s docker run --rm --platform linux/arm64/v8 \
+            -e PIP_INDEX_URL='https://package-mirror.liara.ir/repository/pypi/simple' \
+            -e PIP_EXTRA_INDEX_URL='https://pypi.org/simple https://mirror-pypi.runflare.com/simple https://mirror2.chabokan.net/pypi/simple/' \
+            python:3.11-slim-bookworm bash -lc '
+              set -euo pipefail
+              apt-get update -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25 -o Acquire::Retries=2
+              apt-get install -y --no-install-recommends build-essential python3-dev ca-certificates
+              python -m venv /tmp/pygo-test
+              . /tmp/pygo-test/bin/activate
+              python -m pip install --upgrade pip setuptools wheel
+              python -m pip install --prefer-binary --retries 5 --timeout 60 rubpy==7.1.28
+              python -c "from Crypto.Cipher import AES; import rubpy; print(\"RUBPY_ARM64_OK\", AES.block_size, getattr(rubpy, \"__version__\", \"installed\"))"
+            '
