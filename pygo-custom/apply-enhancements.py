@@ -154,8 +154,10 @@ old_pip = '''        "--only-binary=:all:",
 new_pip = '''        "--only-binary=:all:",
         "--target", str(PACKAGE_DIR),
         "--index-url", "https://package-mirror.liara.ir/repository/pypi/simple",
-        "--extra-index-url", "https://pypi.org/simple",
         "--extra-index-url", "https://chaquo.com/pypi-17.2/",
+        "--timeout", "10",
+        "--retries", "1",
+        "--prefer-binary",
 '''
 if runtime.count(old_pip) != 1:
     raise SystemExit(f"Liara pip mirror patch expected 1 match, found {runtime.count(old_pip)}")
@@ -268,3 +270,5 @@ sp.write_text(svc.replace(old,new,1),encoding='utf-8')
 print('PyGo Material 3 enhancements applied.')
 
 # Release policy: verified APK publication does not depend on hosted emulator availability.
+
+# Liara mirrors PyPI; Chaquopy remains the Android-wheel fallback. Keep network retries bounded.
