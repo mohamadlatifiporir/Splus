@@ -82,10 +82,13 @@ jobs:
           grep -q 'fonts.gstatic.com' "$ROOT/app/src/main/assets/vazirmatn-google-fonts.css"
           curl -fsSL 'https://fonts.gstatic.com/s/vazirmatn/v16/Dxx78j6PP2D_kU2muijPEe1n2vVbfJRklWgzOReZ72DF_QY.ttf' -o "$ROOT/app/src/main/res/font/vazirmatn_regular.ttf"
           curl -fsSL 'https://fonts.gstatic.com/s/vazirmatn/v16/Dxx78j6PP2D_kU2muijPEe1n2vVbfJRklVozOReZ72DF_QY.ttf' -o "$ROOT/app/src/main/res/font/vazirmatn_medium.ttf"
-          curl -fsSL 'https://fonts.gstatic.com/s/vazirmatn/v16/Dxx78j6PP2D_kU2muijPEe1n2vVbfJRklY80OReZ72DF_QY.ttf' -o "$ROOT/app/src/main/res/font/vazirmatn_bold.ttf"
+          curl -fsSL 'https://raw.githubusercontent.com/mohamadlatifiporir/Splus/main/Vazirmatn-Bold%281%29.ttf' -o "$ROOT/app/src/main/res/font/vazirmatn_bold.ttf"
           curl -fsSL 'https://raw.githubusercontent.com/mohamadlatifiporir/Splus/main/Interlocking%20Black%20PG%20Monogram.png' -o "$ROOT/app/src/main/res/drawable-nodpi/pygo_brand.png"
           test -s "$ROOT/app/src/main/res/font/vazirmatn_regular.ttf"
+          test -s "$ROOT/app/src/main/res/font/vazirmatn_medium.ttf"
+          test -s "$ROOT/app/src/main/res/font/vazirmatn_bold.ttf"
           test -s "$ROOT/app/src/main/res/drawable-nodpi/pygo_brand.png"
+          file "$ROOT/app/src/main/res/font/vazirmatn_bold.ttf" | grep -qi 'TrueType'
 
       - name: Stage static PRoot executable for ARM64 Android
         shell: bash
