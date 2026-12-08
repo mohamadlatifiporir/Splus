@@ -1,11 +1,14 @@
-package ir.latifipor.raspberrypy
 import android.content.Context
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.system.Os
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -39,11 +44,41 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 private object PyGoLinuxRuntime {
-    private const val SIZE = 96810656L
-    private const val HASH = "eb6ea1bb9bb48320b11f39eaeaef31c970722792a1c4d13a65b858d7c7a225a9b46d99118c1f76f8269ce11ef780a3001d560f8533968527c5259951d4ad6568"
+    private data class RootfsConfig(
+        val abi: String,
+        val fileName: String,
+        val size: Long,
+        val sha512: String,
+        val loaderPaths: List<String>
+    )
+
+    private data class SymbolicLinkRecord(val archivePath: String, val rawTarget: String)
+    private data class SymbolicLinkOutput(val physicalPath: String, val rawTarget: String)
+    private data class HardLinkOutput(val physicalPath: String, val targetPath: String, val mode: Int)
+
     private const val LIARA = "https://package-mirror.liara.ir/repository/pypi/simple"
+    private const val PIP_FALLBACKS = "https://pypi.org/simple https://mirror-pypi.runflare.com/simple https://mirror2.chabokan.net/pypi/simple/"
+    private const val EXTRACTION_VERSION = "extract-v3"
+
+    private val rootfsProfiles = mapOf(
+        "arm64-v8a" to RootfsConfig(
+            "arm64-v8a", "debian.aarch64.stable.tar.gz", 96810656L,
+            "eb6ea1bb9bb48320b11f39eaeaef31c970722792a1c4d13a65b858d7c7a225a9b46d99118c1f76f8269ce11ef780a3001d560f8533968527c5259951d4ad6568",
+            listOf("lib/ld-linux-aarch64.so.1", "lib64/ld-linux-aarch64.so.1",
+                "usr/lib/ld-linux-aarch64.so.1", "usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1")
+        ),
+        "armeabi-v7a" to RootfsConfig(
+            "armeabi-v7a", "debian.armv7l.stable.tar.gz", 65347649L,
+            "5789c9992a7263d8d64f3624b20b76c15407b9abbedac70fa10d8c6c8a5b45890b55b0884ea0e1ef154fc2f9e1677aa4fde3e9671362f3c521fc5465c55a8614",
+            listOf("lib/ld-linux-armhf.so.3", "lib/ld-linux.so.3", "lib/ld-linux.so.2",
+                "lib/arm-linux-gnueabihf/ld-linux-armhf.so.3")
+        )
+    )
+
     private val ui = Handler(Looper.getMainLooper())
     val lines = mutableStateListOf<String>()
     @Volatile var process: Process? = null
@@ -51,18 +86,34 @@ private object PyGoLinuxRuntime {
     @Volatile private var writer: BufferedWriter? = null
     @Volatile var preparing = false
         private set
+    var shellReady by mutableStateOf(false)
+        private set
+    var pythonReady by mutableStateOf(false)
+        private set
+    var packageInstalling by mutableStateOf(false)
+        private set
     var downloadProgress by mutableFloatStateOf(0f)
         private set
 
-    private val urls = listOf(
-        "https://github.com/mohamadlatifiporir/Splus/releases/download/pygo-linux-rootfs-v1/debian.aarch64.stable.tar.gz",
-        "https://ghfast.top/https://github.com/mohamadlatifiporir/Splus/releases/download/pygo-linux-rootfs-v1/debian.aarch64.stable.tar.gz",
-        "https://ghproxy.net/https://github.com/mohamadlatifiporir/Splus/releases/download/pygo-linux-rootfs-v1/debian.aarch64.stable.tar.gz",
-        "https://gh-proxy.com/https://github.com/mohamadlatifiporir/Splus/releases/download/pygo-linux-rootfs-v1/debian.aarch64.stable.tar.gz",
-        "https://raw.githubusercontent.com/TermuxPRoot/root.images/master/debian.aarch64.stable.tar.gz",
-        "https://ghfast.top/https://raw.githubusercontent.com/TermuxPRoot/root.images/master/debian.aarch64.stable.tar.gz",
-        "https://ghproxy.net/https://raw.githubusercontent.com/TermuxPRoot/root.images/master/debian.aarch64.stable.tar.gz"
-    )
+    private fun selectRootfsConfig(): RootfsConfig {
+        for (abi in Build.SUPPORTED_ABIS) {
+            rootfsProfiles[abi]?.let { return it }
+        }
+        throw IOException(
+            "این گوشی در حال حاضر ریشهٔ Debian آماده ندارد. معماری‌های پشتیبانی‌شده: ARM64 و ARMv7. ABI دستگاه: " +
+                Build.SUPPORTED_ABIS.joinToString()
+        )
+    }
+
+    private fun rootfsUrls(config: RootfsConfig): List<String> {
+        val raw = "https://raw.githubusercontent.com/TermuxPRoot/root.images/master/" + config.fileName
+        val release = "https://github.com/mohamadlatifiporir/Splus/releases/download/pygo-linux-rootfs-v1/" + config.fileName
+        return listOf(
+            release, "https://ghfast.top/" + release, "https://ghproxy.net/" + release,
+            "https://gh-proxy.com/" + release, raw,
+            "https://ghfast.top/" + raw, "https://ghproxy.net/" + raw
+        )
+    }
 
     fun log(s: String) {
         ui.post { lines.add(s); if (lines.size > 4000) repeat(minOf(500, lines.size)) { lines.removeAt(0) } }
@@ -74,174 +125,337 @@ private object PyGoLinuxRuntime {
     }
 
     suspend fun start(context: Context) = withContext(Dispatchers.IO) {
-        if (process?.isAlive == true) { log("محیط Debian از قبل فعال است."); return@withContext }
+        if (process?.isAlive == true) {
+            log("محیط Debian از قبل فعال است.")
+            return@withContext
+        }
         check(!preparing) { "آماده‌سازی لینوکس در حال انجام است." }
         preparing = true
+        shellReady = false
+        pythonReady = false
+        packageInstalling = false
         try {
-            check(android.os.Build.SUPPORTED_ABIS.any { it == "arm64-v8a" }) { "Debian فعلی برای ARM64 است." }
+            val config = selectRootfsConfig()
             val proot = File(context.applicationInfo.nativeLibraryDir, "libproot.so")
-            check(proot.isFile && proot.canExecute()) { "PRoot در nativeLibraryDir استخراج نشده است؛ بسته‌بندی native باید فعال باشد." }
-            val prootVersionProbe = ProcessBuilder(proot.absolutePath, "--version").redirectErrorStream(true).start()
-            val prootVersionOutput = prootVersionProbe.inputStream.bufferedReader().use { it.readText() }
-            val prootVersionExit = prootVersionProbe.waitFor()
-            check(prootVersionExit == 0) { "اجرای آزمایشی PRoot شکست خورد (exit=" + prootVersionExit + "): " + prootVersionOutput }
-            log("PRoot قابل اجراست: " + prootVersionOutput.trim())
+            check(proot.isFile && proot.canExecute()) {
+                "فایل اجرایی PRoot برای معماری " + config.abi + " داخل nativeLibraryDir پیدا نشد."
+            }
+
+            val versionProbe = ProcessBuilder(proot.absolutePath, "--version").redirectErrorStream(true).start()
+            val versionOutput = versionProbe.inputStream.bufferedReader().use { it.readText() }
+            val versionExit = versionProbe.waitFor()
+            check(versionExit == 0) { "آزمون اجرای PRoot شکست خورد (exit=" + versionExit + "): " + versionOutput }
+            log("PRoot قابل اجراست: " + versionOutput.trim())
+            log("معماری انتخاب‌شده Debian: " + config.abi)
+
             val dir = File(context.filesDir, "linux")
-            val root = File(dir, "debian")
+            if (!dir.exists() && !dir.mkdirs()) throw IOException("ساخت پوشه Linux ناموفق بود.")
+            val root = File(dir, "debian-" + config.abi)
             val marker = File(root, ".pygo-rootfs-verified")
-            if (!marker.isFile || marker.readText().trim() != HASH + ":extract-v2" || !File(root, "bin/bash").isFile || !File(root, "usr/bin/env").isFile) {
-                val archive = File(dir, "debian-rootfs.tar.gz")
-                dir.mkdirs()
-                download(archive)
-                val temp = File(dir, "debian.extracting")
-                if (temp.exists()) temp.deleteRecursively()
-                temp.mkdirs()
+            val markerValue = config.sha512 + ":" + EXTRACTION_VERSION + ":" + config.abi
+            val installed = try {
+                val env = resolveInstalledPath(root, "usr/bin/env")
+                val bash = resolveInstalledPath(root, "bin/bash")
+                val hasLoader = config.loaderPaths.any { resolveInstalledPath(root, it).isFile }
+                marker.isFile && marker.readText().trim() == markerValue &&
+                    env.isFile && env.canExecute() && bash.isFile && bash.canExecute() && hasLoader
+            } catch (_: Throwable) { false }
+
+            if (!installed) {
+                val archive = File(dir, config.fileName)
+                download(archive, config)
+                val temp = File(dir, "debian.extracting-" + config.abi)
+                if (temp.exists() && !temp.deleteRecursively()) throw IOException("پاک‌کردن استخراج ناقص قبلی Debian ناموفق بود.")
+                if (!temp.mkdirs()) throw IOException("ساخت پوشهٔ استخراج Debian ناموفق بود.")
                 log("SHA-512 تأیید شد؛ استخراج Debian شروع شد.")
-                extract(archive, temp)
-                check(File(temp, "bin/bash").isFile && File(temp, "usr/bin/env").isFile) { "فایل‌های اصلی Debian ناقص هستند." }
-                File(temp, ".pygo-rootfs-verified").writeText(HASH + ":extract-v2")
+                extract(archive, temp, config)
+                File(temp, ".pygo-rootfs-verified").writeText(markerValue)
                 if (root.exists() && !root.deleteRecursively()) throw IOException("پاک‌کردن نصب ناقص Debian ناموفق بود.")
                 check(temp.renameTo(root)) { "انتقال Debian استخراج‌شده ناموفق بود." }
                 archive.delete()
-                log("Debian کامل استخراج شد.")
-            } else log("Debian نصب‌شده و تأییدشده است.")
+                log("Debian " + config.abi + " کامل استخراج و اعتبارسنجی شد.")
+            } else {
+                log("Debian " + config.abi + " نصب‌شده و معتبر است.")
+            }
 
             configure(root)
-            val prootTmp = File(context.cacheDir, "pygo-proot-tmp").apply {
+            val prootTmp = File(context.cacheDir, "pygo-proot-tmp-" + config.abi).apply {
                 if (!exists() && !mkdirs()) throw IOException("ساخت پوشه موقت PRoot ناموفق بود: " + absolutePath)
-                setReadable(true, true); setWritable(true, true); setExecutable(true, true)
-                check(canRead() && canWrite() && canExecute()) { "مسیر موقت PRoot دسترسی کامل ندارد: " + absolutePath }
+                Os.chmod(absolutePath, 0x1C0)
+                check(canRead() && canWrite() && canExecute()) { "پوشه موقت PRoot دسترسی کامل ندارد: " + absolutePath }
             }
-            val envBinary = File(root, "usr/bin/env")
+
+            val envBinary = resolveInstalledPath(root, "usr/bin/env")
+            val bashBinary = resolveInstalledPath(root, "bin/bash")
             check(envBinary.isFile) { "فایل /usr/bin/env در Debian وجود ندارد." }
-            envBinary.setExecutable(true, false)
-            val loaderCandidates = listOf(
-                File(root, "lib/ld-linux-aarch64.so.1"),
-                File(root, "lib64/ld-linux-aarch64.so.1"),
-                File(root, "usr/lib/ld-linux-aarch64.so.1")
-            )
-            check(loaderCandidates.any { it.exists() }) {
-                "لودر ARM64 در Debian پیدا نشد؛ استخراج ریشه ناقص است. Debian را دوباره راه‌اندازی کن."
-            }
+            check(bashBinary.isFile) { "فایل /bin/bash در Debian وجود ندارد." }
+            Os.chmod(envBinary.absolutePath, 0x1ED)
+            Os.chmod(bashBinary.absolutePath, 0x1ED)
+            check(envBinary.canExecute() && bashBinary.canExecute()) { "مجوز اجرایی env یا bash پس از استخراج برقرار نیست." }
+
+            val loader = config.loaderPaths.map { resolveInstalledPath(root, it) }.firstOrNull { it.isFile }
+            check(loader != null) { "ELF loader متناسب با " + config.abi + " در Debian پیدا نشد." }
+
+            val rootTmp = resolveInstalledPath(root, "tmp")
+            if (!rootTmp.exists() && !rootTmp.mkdirs()) throw IOException("ساخت /tmp داخل Debian ناموفق بود.")
+            try { Os.chmod(rootTmp.absolutePath, 0x3FF) } catch (_: Throwable) {}
+
             val probeArgs = listOf(
                 proot.absolutePath, "--link2symlink", "-0", "-r", root.absolutePath,
                 "-b", "/dev", "-b", "/proc", "-b", "/sys",
-                "-b", prootTmp.absolutePath + ":/tmp",
-                "-w", "/root", "/usr/bin/env", "-i", "HOME=/root",
+                "-b", prootTmp.absolutePath + ":/tmp", "-w", "/root",
+                "/usr/bin/env", "-i", "HOME=/root",
                 "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                "TMPDIR=/tmp", "/bin/bash", "-c", "printf PYGO_PROOT_OK"
+                "TMPDIR=/tmp", "/bin/bash", "-c",
+                "test -x /usr/bin/env && test -x /bin/bash && printf PYGO_PROOT_OK"
             )
             val probe = ProcessBuilder(probeArgs).redirectErrorStream(true).apply {
                 environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
                 environment()["TMPDIR"] = prootTmp.absolutePath
+                environment()["PROOT_NO_SECCOMP"] = "1"
             }.start()
             val probeOutput = probe.inputStream.bufferedReader().use { it.readText() }
             val probeExit = probe.waitFor()
             check(probeExit == 0 && probeOutput.contains("PYGO_PROOT_OK")) {
-                "آزمون اجرای واقعی Debian ناموفق شد (exit=" + probeExit + "). مسیر موقت: " +
-                    prootTmp.absolutePath + "\\n" + probeOutput
+                "آزمون اجرای واقعی Debian ناموفق شد (exit=" + probeExit + ").\n" + probeOutput
             }
-            log("آزمون PRoot، /usr/bin/env و /bin/bash موفق بود.")
-            val args = listOf(
+            log("آزمون واقعی PRoot، env، bash و ELF loader موفق بود.")
+
+            val sharedStorage = File(dir, "shared-storage")
+            val storageMount = resolveInstalledPath(root, "mnt/storage")
+            if (!storageMount.exists() && !storageMount.mkdirs()) throw IOException("ساخت مسیر /mnt/storage داخل Debian ناموفق بود.")
+
+            val args = mutableListOf(
                 proot.absolutePath, "--link2symlink", "-0", "-r", root.absolutePath,
                 "-b", "/dev", "-b", "/proc", "-b", "/sys",
                 "-b", prootTmp.absolutePath + ":/tmp",
-                "-b", context.filesDir.absolutePath + ":/mnt/pygo", "-w", "/root",
-                "/usr/bin/env", "-i", "HOME=/root", "TERM=xterm-256color", "LANG=C.UTF-8",
+                "-b", context.filesDir.absolutePath + ":/mnt/pygo"
+            )
+            if (sharedStorage.isDirectory) {
+                args.addAll(listOf("-b", sharedStorage.absolutePath + ":/mnt/storage"))
+                log("پوشهٔ انتخاب‌شده در Debian با مسیر /mnt/storage متصل شد.")
+            }
+            args.addAll(listOf(
+                "-w", "/root", "/usr/bin/env", "-i",
+                "HOME=/root", "TERM=xterm-256color", "LANG=C.UTF-8",
                 "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                 "TMPDIR=/tmp", "PROOT_TMP_DIR=/tmp",
-                "PIP_INDEX_URL=" + LIARA, "PIP_DEFAULT_TIMEOUT=60", "/bin/bash", "--noprofile", "--norc"
-            )
-            val p = ProcessBuilder(args).redirectErrorStream(true).apply {
+                "PIP_INDEX_URL=" + LIARA, "PIP_EXTRA_INDEX_URL=" + PIP_FALLBACKS,
+                "PIP_PROGRESS_BAR=on", "PIP_DEFAULT_TIMEOUT=60", "PIP_RETRIES=5", "PIP_NO_INPUT=1",
+                "/bin/bash", "--noprofile", "--norc"
+            ))
+
+            val terminal = ProcessBuilder(args).redirectErrorStream(true).apply {
                 environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
                 environment()["TMPDIR"] = prootTmp.absolutePath
+                environment()["PROOT_NO_SECCOMP"] = "1"
             }.start()
-            process = p
-            writer = p.outputStream.bufferedWriter()
+            process = terminal
+            writer = terminal.outputStream.bufferedWriter()
+
             Thread({
-                try { p.inputStream.bufferedReader().useLines { it.forEach { line -> log(line) } } }
-                catch (e: Throwable) { log("خروجی ترمینال: " + (e.message ?: e.javaClass.simpleName)) }
+                try {
+                    val reader = terminal.inputStream.bufferedReader()
+                    val buffer = StringBuilder()
+                    while (true) {
+                        val ch = reader.read()
+                        if (ch < 0) break
+                        if (ch == 10 || ch == 13) {
+                            if (buffer.isNotEmpty()) {
+                                handleRuntimeOutput(buffer.toString())
+                                buffer.setLength(0)
+                            }
+                        } else if (buffer.length < 8192) buffer.append(ch.toChar())
+                    }
+                    if (buffer.isNotEmpty()) handleRuntimeOutput(buffer.toString())
+                } catch (error: Throwable) {
+                    log("خروجی ترمینال: " + (error.message ?: error.javaClass.simpleName))
+                }
             }, "PyGo-Linux-Output").apply { isDaemon = true; start() }
-            log("Debian ARM64 اجرا شد؛ در حال آماده‌سازی Python و ابزارهای توسعه…")
-            send("export HOME=/root; export PIP_INDEX_URL='" + LIARA + "'; export PIP_DEFAULT_TIMEOUT=60; export PIP_RETRIES=5; if [ ! -f /root/.pygo-setup-complete ]; then (apt-get update && apt-get install -y --no-install-recommends ca-certificates python3 python3-venv python3-pip python3-dev build-essential git curl wget pkg-config cmake ninja-build libffi-dev libssl-dev zlib1g-dev libbz2-dev liblzma-dev libreadline-dev libsqlite3-dev libxml2-dev libxslt1-dev libjpeg62-turbo-dev libpng-dev libfreetype6-dev libopenblas-dev gfortran rustc cargo patchelf && python3 -m venv /root/pygo-venv && /root/pygo-venv/bin/python -m pip install --upgrade pip setuptools wheel meson ninja cmake && touch /root/.pygo-setup-complete && echo 'PYGO_LINUX_READY') || echo 'PYGO_LINUX_SETUP_FAILED: apt/pip خروجی خطا را بررسی کن.'; else echo 'PYGO_LINUX_READY'; fi; if [ -f /root/pygo-venv/bin/activate ]; then . /root/pygo-venv/bin/activate; fi; export PIP_EXTRA_INDEX_URL='https://mirror-pypi.runflare.com/simple https://mirror2.chabokan.net/pypi/simple/ https://pypi.iranserver.com/repository/pypi/simple https://pypi.chrepo.ir/simple https://pypi.devneeds.ir/simple/ https://mirror.rasanegaar.com/pypi/simple/ https://pypi.org/simple'; echo 'PYGO_PROMPT_READY'")
-            log("آماده‌سازی اولیه در جریان است؛ منتظر پیام PYGO_LINUX_READY بمان.")
-        } finally { preparing = false }
+
+            log("Debian " + config.abi + " اجرا شد؛ در حال آماده‌سازی Python و ابزارهای توسعه…")
+            send(
+                "export HOME=/root; export PIP_INDEX_URL='" + LIARA + "'; " +
+                    "export PIP_EXTRA_INDEX_URL='" + PIP_FALLBACKS + "'; " +
+                    "export PIP_DEFAULT_TIMEOUT=60 PIP_RETRIES=5 PIP_PROGRESS_BAR=on PIP_NO_INPUT=1; " +
+                    "if [ ! -f /root/.pygo-setup-complete ]; then " +
+                    "(apt-get update && apt-get install -y --no-install-recommends " +
+                    "ca-certificates python3 python3-venv python3-pip python3-dev build-essential " +
+                    "git curl wget pkg-config cmake ninja-build libffi-dev libssl-dev zlib1g-dev " +
+                    "libbz2-dev liblzma-dev libreadline-dev libsqlite3-dev libxml2-dev libxslt1-dev " +
+                    "libjpeg62-turbo-dev libpng-dev libfreetype6-dev libopenblas-dev gfortran rustc cargo patchelf " +
+                    "&& python3 -m venv /root/pygo-venv " +
+                    "&& /root/pygo-venv/bin/python -m pip install --upgrade pip setuptools wheel meson ninja cmake " +
+                    "&& touch /root/.pygo-setup-complete && echo __PYGO_PYTHON_READY__) " +
+                    "|| echo 'PYGO_LINUX_SETUP_FAILED: apt یا آماده‌سازی Python ناموفق بود.'; " +
+                    "else echo __PYGO_PYTHON_READY__; fi; " +
+                    "if [ -x /root/pygo-venv/bin/activate ]; then . /root/pygo-venv/bin/activate; fi; " +
+                    "echo __PYGO_PROMPT_READY__"
+            )
+            log("آماده‌سازی Debian آغاز شد؛ نصب کتابخانه بعد از آماده‌شدن Python فعال می‌شود.")
+        } finally {
+            preparing = false
+        }
     }
 
-    private fun download(dest: File) {
-        downloadProgress = 0f
-        if (dest.isFile && dest.length() == SIZE && hash(dest) == HASH) { downloadProgress = 1f; return }
-        val part = File(dest.parentFile, dest.name + ".part")
-        // Migrate a partial archive left by the older downloader so it can be resumed.
-        if (dest.isFile && dest.length() < SIZE && !part.exists()) {
-            if (!dest.renameTo(part)) {
-                if (!dest.delete()) throw IOException("پاک‌کردن فایل ناقص Debian ناموفق بود.")
+    private fun handleRuntimeOutput(line: String) {
+        when {
+            line == "__PYGO_PROMPT_READY__" -> ui.post {
+                shellReady = true
+                log("ترمینال Debian آمادهٔ دریافت دستور است.")
             }
-        } else if (dest.exists()) {
-            if (!dest.delete()) throw IOException("پاک‌کردن آرشیو Debian خراب ناموفق بود.")
+            line == "__PYGO_PYTHON_READY__" -> ui.post {
+                pythonReady = true
+                log("Python لینوکس و pip آماده‌اند.")
+            }
+            line.startsWith("__PYGO_PIP_DONE__:") -> ui.post {
+                packageInstalling = false
+                val code = line.substringAfter(":").trim()
+                if (code == "0") log("نصب کتابخانه با موفقیت پایان یافت.")
+                else log("نصب کتابخانه ناموفق بود؛ کد خروجی pip: " + code)
+            }
+            else -> log(line)
         }
-        if (part.exists() && part.length() == SIZE) {
-            if (hash(part) == HASH) { check(part.renameTo(dest)); return } else part.delete()
+    }
+
+    fun installPackages(rawSpecs: String): Boolean {
+        if (!pythonReady || process?.isAlive != true) {
+            log("ابتدا منتظر آماده‌شدن Python لینوکس بمان.")
+            return false
         }
-        var last: Throwable? = null
-        for (round in 1..3) for ((i, address) in urls.withIndex()) {
-            var c: HttpURLConnection? = null
-            try {
-                var offset = if (part.exists()) part.length() else 0L
-                if (offset > SIZE) { part.delete(); offset = 0L }
-                log("دانلود Debian · مسیر " + (i + 1) + "/" + urls.size + " · " +
-                    String.format(java.util.Locale.US, "%.1f", offset / 1048576.0) + "/92.3 MB")
-                c = URL(address).openConnection() as HttpURLConnection
-                c.connectTimeout = 25000
-                c.readTimeout = 180000
-                c.instanceFollowRedirects = true
-                c.setRequestProperty("User-Agent", "PyGo-Android/3.7")
-                c.setRequestProperty("Accept-Encoding", "identity")
-                if (offset > 0) c.setRequestProperty("Range", "bytes=" + offset + "-")
-                val status = c.responseCode
-                if (status !in 200..299) throw IOException("HTTP " + status)
-                val append = offset > 0 && status == HttpURLConnection.HTTP_PARTIAL
-                if (append) {
-                    val range = c.getHeaderField("Content-Range") ?: ""
-                    if (!range.startsWith("bytes " + offset + "-")) throw IOException("Range نامعتبر: " + range)
-                } else if (offset > 0) {
-                    log("سرور Range را نپذیرفت؛ دریافت از ابتدا شروع می‌شود.")
-                    offset = 0
-                }
-                val contentLength = c.contentLengthLong
-                if (contentLength > 0 && !append && contentLength != SIZE) throw IOException("حجم نادرست سرور: " + contentLength)
-                var lastMb = -1L
-                c.inputStream.use { input ->
-                    FileOutputStream(part, append).use { output ->
-                        val buffer = ByteArray(128 * 1024)
-                        while (true) {
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            output.write(buffer, 0, n)
-                            val now = part.length()
-                            downloadProgress = (now.toDouble() / SIZE.toDouble()).toFloat().coerceIn(0f, 1f)
-                            if (now > SIZE) throw IOException("فایل از اندازهٔ مورد انتظار بزرگ‌تر شد.")
-                            val mb = now / (5L * 1024 * 1024)
-                            if (mb != lastMb && now < SIZE) {
-                                lastMb = mb
-                                log("دریافت: " + String.format(java.util.Locale.US, "%.1f", now / 1048576.0) + " / 92.3 MB")
-                            }
-                        }
-                        output.fd.sync()
-                    }
-                }
-                if (part.length() != SIZE) throw EOFException("دانلود ناقص: " + part.length() + " از " + SIZE + " بایت؛ ادامه در تلاش بعدی.")
-                if (hash(part) != HASH) { part.delete(); throw IOException("SHA-512 فایل Debian نادرست است.") }
-                check(part.renameTo(dest)) { "ذخیرهٔ فایل دانلودشده ناموفق بود." }
+        if (packageInstalling) {
+            log("یک نصب pip در حال اجراست.")
+            return false
+        }
+        val specs = rawSpecs.trim().split(Regex("""[\s,]+""")).filter { it.isNotBlank() }
+        val allowed = Regex("""^[A-Za-z0-9][A-Za-z0-9._!<>=~:+,@\-\[\]]*$""")
+        if (specs.isEmpty() || specs.any { !allowed.matches(it) }) {
+            log("نام کتابخانه نامعتبر است؛ نمونه: rubpy یا requests>=2.31")
+            return false
+        }
+        val quoted = specs.joinToString(" ") { "'" + it.replace("'", "'\\''") + "'" }
+        packageInstalling = true
+        send(
+            "python -m pip install --progress-bar on --prefer-binary --retries 5 --timeout 60 " +
+                quoted + "; __PYGO_RC=\$?; echo __PYGO_PIP_DONE__:\$__PYGO_RC"
+        )
+        return true
+    }
+
+    @Synchronized fun send(s: String) {
+        try {
+            writer?.write(s)
+            writer?.newLine()
+            writer?.flush()
+        } catch (e: Throwable) {
+            log("ERROR: " + (e.message ?: e.javaClass.simpleName))
+        }
+    }
+
+    private fun download(dest: File, config: RootfsConfig) {
+        val size = config.size
+        val expectedHash = config.sha512
+        val urls = rootfsUrls(config)
+        downloadProgress = 0f
+        if (dest.isFile && dest.length() == size && hash(dest) == expectedHash) {
+            downloadProgress = 1f
+            return
+        }
+
+        val part = File(dest.parentFile, dest.name + ".part")
+        if (dest.isFile && dest.length() < size && !part.exists()) {
+            if (!dest.renameTo(part) && !dest.delete()) throw IOException("پاک‌کردن فایل ناقص Debian ناموفق بود.")
+        } else if (dest.exists() && !dest.delete()) {
+            throw IOException("پاک‌کردن آرشیو Debian خراب ناموفق بود.")
+        }
+
+        if (part.exists() && part.length() == size) {
+            if (hash(part) == expectedHash) {
+                check(part.renameTo(dest)) { "ذخیرهٔ Debian دانلودشده ناموفق بود." }
                 downloadProgress = 1f
-                log("دانلود Debian کامل و SHA-512 معتبر است.")
                 return
-            } catch (e: Throwable) {
-                last = e
-                log("مسیر " + (i + 1) + " ناموفق: " + (e.message ?: e.javaClass.simpleName))
-            } finally { c?.disconnect() }
+            }
+            if (!part.delete()) throw IOException("پاک‌کردن آرشیو Debian با SHA نامعتبر ناموفق بود.")
         }
-        throw IOException("دانلود Debian کامل نشد. فایل ناقص نگه داشته شد تا دفعهٔ بعد از همان‌جا ادامه یابد.", last)
+
+        var last: Throwable? = null
+        for (round in 1..3) {
+            for ((index, address) in urls.withIndex()) {
+                var connection: HttpURLConnection? = null
+                try {
+                    var offset = if (part.exists()) part.length() else 0L
+                    if (offset > size) {
+                        if (!part.delete()) throw IOException("پاک‌کردن فایل ناقص ناموفق بود.")
+                        offset = 0L
+                    }
+                    val totalMb = String.format(java.util.Locale.US, "%.1f", size / 1048576.0)
+                    log("دانلود Debian " + config.abi + " · منبع " + (index + 1) + "/" + urls.size)
+                    connection = URL(address).openConnection() as HttpURLConnection
+                    connection.connectTimeout = 25000
+                    connection.readTimeout = 180000
+                    connection.instanceFollowRedirects = true
+                    connection.setRequestProperty("User-Agent", "PyGo-Android/3.8")
+                    connection.setRequestProperty("Accept-Encoding", "identity")
+                    if (offset > 0) connection.setRequestProperty("Range", "bytes=" + offset + "-")
+
+                    val status = connection.responseCode
+                    if (status !in 200..299) throw IOException("HTTP " + status)
+                    val append = offset > 0 && status == HttpURLConnection.HTTP_PARTIAL
+                    if (append) {
+                        val range = connection.getHeaderField("Content-Range") ?: ""
+                        if (!range.startsWith("bytes " + offset + "-")) throw IOException("Range نامعتبر: " + range)
+                    } else if (offset > 0) {
+                        log("سرور ادامهٔ دانلود را پشتیبانی نکرد؛ دریافت از ابتدا شروع می‌شود.")
+                        offset = 0
+                    }
+
+                    val contentLength = connection.contentLengthLong
+                    if (contentLength > 0 && !append && contentLength != size) {
+                        throw IOException("حجم نادرست سرور: " + contentLength)
+                    }
+
+                    var lastFiveMb = -1L
+                    connection.inputStream.use { input ->
+                        FileOutputStream(part, append).use { output ->
+                            val buffer = ByteArray(128 * 1024)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                output.write(buffer, 0, read)
+                                val now = part.length()
+                                if (now > size) throw IOException("فایل از اندازهٔ مورد انتظار بزرگ‌تر شد.")
+                                downloadProgress = (now.toDouble() / size.toDouble()).toFloat().coerceIn(0f, 1f)
+                                val marker = now / (5L * 1024 * 1024)
+                                if (marker != lastFiveMb && now < size) {
+                                    lastFiveMb = marker
+                                    val currentMb = String.format(java.util.Locale.US, "%.1f", now / 1048576.0)
+                                    log("دریافت Debian: " + currentMb + " / " + totalMb + " MB")
+                                }
+                            }
+                            output.fd.sync()
+                        }
+                    }
+
+                    if (part.length() != size) {
+                        throw EOFException("دانلود ناقص: " + part.length() + " از " + size + " بایت.")
+                    }
+                    if (hash(part) != expectedHash) {
+                        part.delete()
+                        throw IOException("SHA-512 فایل Debian نادرست است.")
+                    }
+                    check(part.renameTo(dest)) { "ذخیرهٔ فایل Debian دانلودشده ناموفق بود." }
+                    downloadProgress = 1f
+                    log("دانلود Debian کامل و SHA-512 معتبر است.")
+                    return
+                } catch (error: Throwable) {
+                    last = error
+                    log("منبع " + (index + 1) + " ناموفق: " + (error.message ?: error.javaClass.simpleName))
+                } finally {
+                    connection?.disconnect()
+                }
+            }
+        }
+        throw IOException("دانلود Debian کامل نشد. فایل ناقص برای تلاش بعدی نگه داشته شد.", last)
     }
 
     private fun hash(file: File): String {
@@ -253,77 +467,193 @@ private object PyGoLinuxRuntime {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun extract(archive: File, root: File) {
-        val rootPath = root.canonicalFile.toPath()
-        val deferredLinks = mutableListOf<Pair<File, File>>()
-        val deferredModes = mutableListOf<Pair<File, Int>>()
+    private fun normalizeRootfsPath(raw: String, base: String = "", rejectParentTraversal: Boolean = false): String {
+        val parts = mutableListOf<String>()
+        if (!raw.startsWith("/")) parts.addAll(base.split('/').filter { it.isNotBlank() })
+        raw.replace('\\\\', '/').split('/').forEach { segment ->
+            when (segment) {
+                "", "." -> Unit
+                ".." -> {
+                    if (rejectParentTraversal || parts.isEmpty()) throw IOException("مسیر خارج از ریشهٔ Debian در آرشیو: " + raw)
+                    parts.removeAt(parts.lastIndex)
+                }
+                else -> {
+                    if (segment.indexOf('\u0000') >= 0) throw IOException("مسیر نامعتبر در آرشیو Debian.")
+                    parts.add(segment)
+                }
+            }
+        }
+        return parts.joinToString("/")
+    }
+
+    private fun resolveMappedPath(rawPath: String, symlinks: Map<String, String>, followFinal: Boolean = true): String {
+        var path = normalizeRootfsPath(rawPath, rejectParentTraversal = true)
+        repeat(64) {
+            val segments = path.split('/').filter { it.isNotBlank() }
+            var replaced = false
+            for (index in segments.indices) {
+                val key = segments.take(index + 1).joinToString("/")
+                val target = symlinks[key] ?: continue
+                if (index == segments.lastIndex && !followFinal) continue
+                val remainder = segments.drop(index + 1).joinToString("/")
+                path = normalizeRootfsPath(if (remainder.isBlank()) target else target + "/" + remainder, rejectParentTraversal = true)
+                replaced = true
+                break
+            }
+            if (!replaced) return path
+        }
+        throw IOException("حلقهٔ پیوند نمادین یا مسیر بیش از حد طولانی در Debian: " + rawPath)
+    }
+
+    private fun resolveInstalledPath(root: File, rawPath: String): File {
+        var relative = normalizeRootfsPath(rawPath, rejectParentTraversal = true)
+        val rootAbsolute = root.absoluteFile
+        repeat(64) {
+            val segments = relative.split('/').filter { it.isNotBlank() }
+            var replaced = false
+            for (index in segments.indices) {
+                val prefix = segments.take(index + 1).joinToString("/")
+                val candidate = File(rootAbsolute, prefix)
+                if (!Files.isSymbolicLink(candidate.toPath())) continue
+                val rawTarget = Files.readSymbolicLink(candidate.toPath()).toString()
+                val parent = segments.take(index).joinToString("/")
+                val target = normalizeRootfsPath(rawTarget, parent)
+                val remainder = segments.drop(index + 1).joinToString("/")
+                relative = normalizeRootfsPath(if (remainder.isBlank()) target else target + "/" + remainder, rejectParentTraversal = true)
+                replaced = true
+                break
+            }
+            if (!replaced) return File(rootAbsolute, relative)
+        }
+        throw IOException("پیوند نمادین حلقه‌ای در مسیر Debian: " + rawPath)
+    }
+
+    private fun extract(archive: File, root: File, config: RootfsConfig) {
+        val symbolicRecords = mutableListOf<SymbolicLinkRecord>()
+
+        // First pass: index every symlink before extracting payload files. The host
+        // Android filesystem must never interpret a guest absolute symlink as /bin.
         TarArchiveInputStream(GzipCompressorInputStream(archive.inputStream())).use { tar ->
             var entry = tar.nextTarEntry
-            var count = 0
             while (entry != null) {
-                val lexical = rootPath.resolve(entry.name).normalize()
-                check(lexical.startsWith(rootPath)) { "مسیر ناامن در آرشیو: " + entry.name }
-                val out = lexical.toFile()
-                val parent = out.parentFile
-                if (parent != null) {
-                    parent.mkdirs()
-                    val realParent = parent.canonicalFile.toPath()
-                    check(realParent.startsWith(rootPath)) { "مسیر والد خارج از Debian است: " + entry.name }
+                val name = normalizeRootfsPath(entry.name, rejectParentTraversal = true)
+                if (entry.isSymbolicLink && name.isNotBlank()) {
+                    symbolicRecords.add(SymbolicLinkRecord(name, entry.linkName))
                 }
-                when {
-                    entry.isDirectory -> {
-                        if (!out.exists()) out.mkdirs()
-                        deferredModes.add(out to (entry.mode.toInt() and 0x1FF))
-                    }
-                    entry.isSymbolicLink -> {
-                        if (out.exists() || try { Os.readlink(out.absolutePath); true } catch (_: Throwable) { false }) {
-                            try { Os.remove(out.absolutePath) } catch (_: Throwable) {}
-                        }
-                        Os.symlink(entry.linkName, out.absolutePath)
-                    }
-                    entry.isLink -> {
-                        val targetPath = rootPath.resolve(entry.linkName).normalize()
-                        check(targetPath.startsWith(rootPath)) { "پیوند سخت‌افزاری ناامن در آرشیو." }
-                        deferredLinks.add(out to targetPath.toFile())
-                    }
-                    entry.isFile -> {
-                        FileOutputStream(out).use { tar.copyTo(it) }
-                        Os.chmod(out.absolutePath, (entry.mode.toInt() and 0x1FF).coerceAtLeast(0x124))
-                    }
-                }
-                count++
-                if (count % 5000 == 0) log("استخراج Debian: " + count + " ورودی")
                 entry = tar.nextTarEntry
             }
         }
-        deferredLinks.forEach { (out, target) ->
-            check(target.exists()) { "هدف پیوند سخت‌افزاری Debian پیدا نشد: " + target.absolutePath }
-            if (!out.exists()) {
-                try { Os.link(target.absolutePath, out.absolutePath) }
-                catch (_: Throwable) {
-                    target.inputStream().use { input -> FileOutputStream(out).use { output -> input.copyTo(output) } }
-                    Os.chmod(out.absolutePath, if (target.canExecute()) 0x1ED else 0x1A4)
+
+        val symlinkMap = LinkedHashMap<String, String>()
+        val symlinkOutputs = mutableListOf<SymbolicLinkOutput>()
+        symbolicRecords.sortedBy { it.archivePath.count { ch -> ch == '/' } }.forEach { link ->
+            val parent = link.archivePath.substringBeforeLast('/', "")
+            val leaf = link.archivePath.substringAfterLast('/')
+            val physicalParent = resolveMappedPath(parent, symlinkMap, true)
+            val physicalPath = if (physicalParent.isBlank()) leaf else physicalParent + "/" + leaf
+            val guestTarget = normalizeRootfsPath(link.rawTarget, physicalParent)
+            if (physicalPath == guestTarget) throw IOException("پیوند نمادین به خودش در Debian: " + link.archivePath)
+            symlinkMap[physicalPath] = guestTarget
+            symlinkOutputs.add(SymbolicLinkOutput(physicalPath, link.rawTarget))
+        }
+
+        val hardLinks = mutableListOf<HardLinkOutput>()
+        val directoryModes = LinkedHashMap<String, Int>()
+        var count = 0
+
+        // Second pass: write every file at its physical path inside the Debian tree.
+        // Entries under bin/lib/usr-merge symlink aliases are redirected using our
+        // guest-path map, never File.canonicalFile or a host absolute symlink target.
+        TarArchiveInputStream(GzipCompressorInputStream(archive.inputStream())).use { tar ->
+            var entry = tar.nextTarEntry
+            while (entry != null) {
+                val archivePath = normalizeRootfsPath(entry.name, rejectParentTraversal = true)
+                if (archivePath.isNotBlank()) {
+                    when {
+                        entry.isSymbolicLink -> Unit
+                        entry.isLink -> {
+                            val destination = resolveMappedPath(archivePath, symlinkMap, true)
+                            val targetArchive = normalizeRootfsPath(entry.linkName, rejectParentTraversal = true)
+                            val target = resolveMappedPath(targetArchive, symlinkMap, true)
+                            hardLinks.add(HardLinkOutput(destination, target, entry.mode.toInt() and 0xFFF))
+                        }
+                        entry.isDirectory -> {
+                            val relative = resolveMappedPath(archivePath, symlinkMap, true)
+                            val output = File(root, relative)
+                            if (!output.exists() && !output.mkdirs()) throw IOException("ساخت پوشهٔ Debian ناموفق بود: " + archivePath)
+                            directoryModes[relative] = entry.mode.toInt() and 0xFFF
+                        }
+                        entry.isFile -> {
+                            val relative = resolveMappedPath(archivePath, symlinkMap, true)
+                            val output = File(root, relative)
+                            output.parentFile?.let {
+                                if (!it.exists() && !it.mkdirs()) throw IOException("ساخت پوشهٔ والد Debian ناموفق بود: " + archivePath)
+                            }
+                            FileOutputStream(output, false).use { tar.copyTo(it) }
+                            Os.chmod(output.absolutePath, entry.mode.toInt() and 0xFFF)
+                        }
+                    }
                 }
+                count++
+                if (count % 5000 == 0) log("استخراج Debian " + config.abi + ": " + count + " ورودی")
+                entry = tar.nextTarEntry
             }
         }
-        deferredModes.forEach { (dir, mode) ->
-            try { Os.chmod(dir.absolutePath, mode.coerceAtLeast(0x1ED)) } catch (_: Throwable) {}
+
+        // Recreate Debian's original symlink target strings after all regular paths.
+        symlinkOutputs.sortedBy { it.physicalPath.count { ch -> ch == '/' } }.forEach { link ->
+            val output = File(root, link.physicalPath)
+            output.parentFile?.let { if (!it.exists() && !it.mkdirs()) throw IOException("ساخت والد پیوند Debian ناموفق بود.") }
+            if (Files.exists(output.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                throw IOException("تداخل مسیر هنگام ساخت پیوند Debian: " + link.physicalPath)
+            }
+            Os.symlink(link.rawTarget, output.absolutePath)
         }
-        val env = File(root, "usr/bin/env")
-        val bash = File(root, "bin/bash")
+
+        // Resolve deferred hardlinks inside the guest root. Copy is the safe fallback
+        // for filesystems that do not permit hard links in app-private storage.
+        val pending = hardLinks.toMutableList()
+        var attempts = 0
+        while (pending.isNotEmpty() && attempts <= hardLinks.size) {
+            attempts++
+            val iterator = pending.iterator()
+            var completed = 0
+            while (iterator.hasNext()) {
+                val link = iterator.next()
+                val target = File(root, link.targetPath)
+                if (!target.isFile) continue
+                val output = File(root, link.physicalPath)
+                output.parentFile?.let { if (!it.exists()) it.mkdirs() }
+                try {
+                    Os.link(target.absolutePath, output.absolutePath)
+                } catch (_: Throwable) {
+                    target.inputStream().use { input ->
+                        FileOutputStream(output, false).use { destination -> input.copyTo(destination) }
+                    }
+                    Os.chmod(output.absolutePath, link.mode)
+                }
+                iterator.remove()
+                completed++
+            }
+            if (completed == 0) break
+        }
+        if (pending.isNotEmpty()) throw IOException("هدف پیوند سخت Debian وجود ندارد: " + pending.first().targetPath)
+
+        directoryModes.entries.sortedByDescending { it.key.count { ch -> ch == '/' } }.forEach { (relative, mode) ->
+            val directory = File(root, relative)
+            if (directory.exists()) Os.chmod(directory.absolutePath, mode)
+        }
+
+        val env = resolveInstalledPath(root, "usr/bin/env")
+        val bash = resolveInstalledPath(root, "bin/bash")
         check(env.isFile) { "فایل /usr/bin/env پس از استخراج موجود نیست." }
         check(bash.isFile) { "فایل /bin/bash پس از استخراج موجود نیست." }
-        // Android's File permission helpers are unreliable for rootfs mode bits.
-        // Set executable bits explicitly on the real target, including symlink targets.
-        try { Os.chmod(env.canonicalPath, 0x1ED) } catch (e: Throwable) {
-            throw IOException("تنظیم مجوز اجرایی /usr/bin/env ناموفق بود: " + (e.message ?: "unknown"))
-        }
-        try { Os.chmod(bash.canonicalPath, 0x1ED) } catch (e: Throwable) {
-            throw IOException("تنظیم مجوز اجرایی /bin/bash ناموفق بود: " + (e.message ?: "unknown"))
-        }
-        check(env.canExecute() && bash.canExecute()) {
-            "مجوز اجرایی فایل‌های اصلی Debian پس از استخراج برقرار نشد."
-        }
+        Os.chmod(env.absolutePath, 0x1ED)
+        Os.chmod(bash.absolutePath, 0x1ED)
+        check(env.canExecute() && bash.canExecute()) { "مجوز اجرایی env یا bash پس از استخراج برقرار نشد." }
+
+        val loader = config.loaderPaths.map { resolveInstalledPath(root, it) }.firstOrNull { it.isFile }
+        check(loader != null) { "ELF loader معماری " + config.abi + " در Debian موجود نیست." }
         check(countEntries(root) > 1000) { "آرشیو Debian خالی یا ناقص است." }
     }
 
