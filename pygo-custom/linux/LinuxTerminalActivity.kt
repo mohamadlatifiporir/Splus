@@ -391,7 +391,10 @@ internal object PyGoLinuxRuntime {
     private fun startQueuedPackageInstall() {
         if (!pythonReady || packageInstalling || process?.isAlive != true) return
         val spec = queuedPackage ?: return
-        if (installPackages(spec)) queuedPackage = null
+        queuedPackage = null
+        if (!installPackages(spec)) {
+            log("درخواست نصب کتابخانه اجرا نشد؛ نام بسته یا نسخه را بررسی کن.")
+        }
     }
 
     private fun download(dest: File, config: RootfsConfig) {
