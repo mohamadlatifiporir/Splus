@@ -290,26 +290,26 @@ jobs:
               raise SystemExit("Could not remove debug application ID suffix")
 
           signing_block = (
-              '    signingConfigs {\\n'
-              '        create("pygoStable") {\\n'
-              '            storeFile = java.io.File(System.getenv("PYGO_SIGNING_KEYSTORE") ?: throw org.gradle.api.GradleException("PYGO_SIGNING_KEYSTORE is not set"))\\n'
-              '            storePassword = "android"\\n'
-              '            keyAlias = "androiddebugkey"\\n'
-              '            keyPassword = "android"\\n'
-              '            storeType = "JKS"\\n'
-              '        }\\n'
-              '    }\\n'
+              '    signingConfigs {\n'
+              '        create("pygoStable") {\n'
+              '            storeFile = java.io.File(System.getenv("PYGO_SIGNING_KEYSTORE") ?: throw org.gradle.api.GradleException("PYGO_SIGNING_KEYSTORE is not set"))\n'
+              '            storePassword = "android"\n'
+              '            keyAlias = "androiddebugkey"\n'
+              '            keyPassword = "android"\n'
+              '            storeType = "JKS"\n'
+              '        }\n'
+              '    }\n'
           )
-          android_open = "android {\\n"
+          android_open = "android {\n"
           if app.count(android_open) != 1:
               raise SystemExit("Could not insert persistent signing config into Android block")
           app = app.replace(android_open, android_open + signing_block, 1)
-          debug_open = "        debug {\\n"
+          debug_open = "        debug {\n"
           if app.count(debug_open) != 1:
               raise SystemExit("Could not find the unique debug build type for persistent signing")
           app = app.replace(
               debug_open,
-              debug_open + '            signingConfig = signingConfigs.getByName("pygoStable")\\n',
+              debug_open + '            signingConfig = signingConfigs.getByName("pygoStable")\n',
               1,
           )
           app, version_name_count = re.subn(
