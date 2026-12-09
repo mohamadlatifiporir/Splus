@@ -239,9 +239,9 @@ jobs:
           mkdir -p "$HOME/.android"
           KEYSTORE="$HOME/.android/debug.keystore"
           if [ ! -s "$KEYSTORE" ]; then
-            keytool -genkeypair -v -keystore "$KEYSTORE" -storetype JKS \\
-              -storepass android -alias androiddebugkey -keypass android \\
-              -dname "CN=PyGo Stable Debug,O=Latifipor Studio,C=IR" \\
+            keytool -genkeypair -v -keystore "$KEYSTORE" -storetype JKS \
+              -storepass android -alias androiddebugkey -keypass android \
+              -dname "CN=PyGo Stable Debug,O=Latifipor Studio,C=IR" \
               -keyalg RSA -keysize 2048 -validity 10000
           fi
           keytool -list -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey | grep -E 'Alias name:|SHA256:'
@@ -469,7 +469,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cp "$RUNNER_TEMP/PyGo-3.8.2.apk" "$RUNNER_TEMP/PyGo-3.8.2.apk"
+          cp "$RUNNER_TEMP/PyGo/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/PyGo-3.8.2.apk"
           test -s "$RUNNER_TEMP/PyGo-3.8.2.apk"
           file "$RUNNER_TEMP/PyGo-3.8.2.apk"
 
