@@ -244,7 +244,7 @@ jobs:
           fi
           keytool -list -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey | grep -E 'Alias name:|SHA256:'
           ACTUAL_KEY_SHA256="$(keytool -list -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey | awk '/SHA256:/ { gsub(":", "", $2); print tolower($2); exit }')"
-          EXPECTED_KEY_SHA256="2b16c7730dd22f794a1381d8932a40ada030e3c169a3f840813635d3d6cf05b4"
+          EXPECTED_KEY_SHA256="da4a7c8589debd527723977a34f1e6a9c4b5c02bc3e6aec453ab42ab9f4036ef"
           test "$ACTUAL_KEY_SHA256" = "$EXPECTED_KEY_SHA256" || {
             echo "Persistent signing key fingerprint changed; refusing to publish an incompatible APK."
             exit 1
