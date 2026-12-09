@@ -1,4 +1,4 @@
-name: Build and publish PyGo Android APK 3.8.1
+name: Build and publish PyGo Android APK 3.8.2
 
 on:
   push:
@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   build:
-    name: Build PyGo 3.8.1 Material 3 Android app
+    name: Build PyGo 3.8.2 Material 3 Android app
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -225,6 +225,28 @@ jobs:
         with:
           gradle-version: '8.13'
 
+      - name: Restore persistent PyGo signing identity
+        id: restore_signing_key
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: pygo-debug-signing-keystore-v1
+
+      - name: Initialize stable PyGo signing identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          KEYSTORE="$HOME/.android/debug.keystore"
+          if [ ! -s "$KEYSTORE" ]; then
+            keytool -genkeypair -v -keystore "$KEYSTORE" -storetype JKS \\
+              -storepass android -alias androiddebugkey -keypass android \\
+              -dname "CN=PyGo Stable Debug,O=Latifipor Studio,C=IR" \\
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+          keytool -list -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey | grep -E 'Alias name:|SHA256:'
+          test -s "$KEYSTORE"
+
       - name: Apply Kotlin visibility and memory safeguards
         shell: bash
         run: |
@@ -264,13 +286,13 @@ jobs:
               raise SystemExit("Could not remove debug application ID suffix")
           app, version_name_count = re.subn(
               r'versionName\s*=\s*"[^"]+"',
-              'versionName = "3.8.1"',
+              'versionName = "3.8.2"',
               app,
               count=1,
           )
           app, version_code_count = re.subn(
               r'versionCode\s*=\s*\d+',
-              'versionCode = 9',
+              'versionCode = 10',
               app,
               count=1,
           )
@@ -428,8 +450,8 @@ jobs:
 
           if 'applicationId = "ir.latifipor.raspberrypy"' not in app:
               raise SystemExit("Unexpected Android application ID")
-          if 'versionName = "3.8.1"' not in app or "versionCode = 9" not in app:
-              raise SystemExit("PyGo 3.8.1 app version validation failed")
+          if 'versionName = "3.8.2"' not in app or "versionCode = 10" not in app:
+              raise SystemExit("PyGo 3.8.2 app version validation failed")
           if "internal data class PackageInfo" not in main:
               raise SystemExit("PackageInfo visibility validation failed")
           if 'id("org.jetbrains.kotlin.android")' not in app:
@@ -443,11 +465,19 @@ jobs:
       - name: Build debug APK
         run: gradle --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g" --stacktrace -p "$RUNNER_TEMP/PyGo" clean :app:assembleDebug
 
+      - name: Prepare correctly named release APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/PyGo-3.8.2.apk" "$RUNNER_TEMP/PyGo-3.8.2.apk"
+          test -s "$RUNNER_TEMP/PyGo-3.8.2.apk"
+          file "$RUNNER_TEMP/PyGo-3.8.2.apk"
+
       - name: Verify Python runtime is embedded in APK
         shell: bash
         run: |
           set -euo pipefail
-          APK="$RUNNER_TEMP/PyGo/app/build/outputs/apk/debug/app-debug.apk"
+          APK="$RUNNER_TEMP/PyGo-3.8.2.apk"
           unzip -p "$APK" assets/chaquopy/app.imy > "$RUNNER_TEMP/chaquopy-app.imy"
           test -s "$RUNNER_TEMP/chaquopy-app.imy"
           unzip -l "$RUNNER_TEMP/chaquopy-app.imy" | grep -E 'runtime.py'
@@ -456,12 +486,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="$RUNNER_TEMP/PyGo/app/build/outputs/apk/debug/app-debug.apk"
+          APK="$RUNNER_TEMP/PyGo-3.8.2.apk"
           test -s "$APK"
           unzip -t "$APK" >/dev/null
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | tee "$RUNNER_TEMP/pygo-badging.txt"
-          grep -q "package: name='ir.latifipor.raspberrypy' versionCode='9' versionName='3.8.1'" "$RUNNER_TEMP/pygo-badging.txt"
+          grep -q "package: name='ir.latifipor.raspberrypy' versionCode='10' versionName='3.8.2'" "$RUNNER_TEMP/pygo-badging.txt"
           grep -q "sdkVersion:" "$RUNNER_TEMP/pygo-badging.txt"
           grep -q "targetSdkVersion:'28'" "$RUNNER_TEMP/pygo-badging.txt"
           grep "native-code:" "$RUNNER_TEMP/pygo-badging.txt"
@@ -481,7 +512,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python - "$RUNNER_TEMP/PyGo/app/build/outputs/apk/debug/app-debug.apk" <<'PY'
+          python - "$RUNNER_TEMP/PyGo-3.8.2.apk" <<'PY'
           import struct
           import sys
           import zipfile
@@ -545,8 +576,8 @@ jobs:
       - name: Upload verified PyGo APK build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PyGo-3.8.1-verified-apk
-          path: ${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk
+          name: PyGo-3.8.2-verified-apk
+          path: ${{ runner.temp }}/PyGo-3.8.2.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -562,32 +593,39 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 1800
           script: |
-            bash -euo pipefail -c 'APK_PATH="${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk"; test -s "$APK_PATH"; echo "Installing $APK_PATH"; adb wait-for-device; adb logcat -c; adb install --no-streaming -r "$APK_PATH"; adb shell am force-stop ir.latifipor.raspberrypy; adb shell am start -W -n ir.latifipor.raspberrypy/.MainActivity; PROCESS=""; RESUMED=""; for attempt in $(seq 1 90); do PROCESS=$(adb shell pidof ir.latifipor.raspberrypy | tr -d "\r" || true); RESUMED=$(adb shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | tail -n 1 || true); if [ -n "$PROCESS" ] && printf "%s" "$RESUMED" | grep -q "ir.latifipor.raspberrypy"; then break; fi; sleep 2; done; echo "process=$PROCESS"; echo "resumed=$RESUMED"; adb logcat -d -v threadtime | grep -E -i "FATAL EXCEPTION|AndroidRuntime|PyGoStartup|Chaquopy|UnsatisfiedLinkError|Fatal signal|Process: ir.latifipor.raspberrypy" | tail -n 300 || true; test -n "$PROCESS" || { echo "PyGo process exited after launch"; exit 1; }; printf "%s" "$RESUMED" | grep -q "ir.latifipor.raspberrypy" || { echo "PyGo is not foreground"; exit 1; }; if adb logcat -d -v threadtime | grep -E -i "FATAL EXCEPTION|Fatal signal.*ir.latifipor.raspberrypy|Process: ir.latifipor.raspberrypy"; then echo "PyGo startup crash detected"; exit 1; fi; adb exec-out screencap -p > "${{ runner.temp }}/pygo-startup.png"; test -s "${{ runner.temp }}/pygo-startup.png"'
+            bash -euo pipefail -c 'APK_PATH="${{ runner.temp }}/PyGo-3.8.2.apk"; test -s "$APK_PATH"; echo "Installing $APK_PATH"; adb wait-for-device; adb logcat -c; adb install --no-streaming -r "$APK_PATH"; adb shell am force-stop ir.latifipor.raspberrypy; adb shell am start -W -n ir.latifipor.raspberrypy/.MainActivity; PROCESS=""; RESUMED=""; for attempt in $(seq 1 90); do PROCESS=$(adb shell pidof ir.latifipor.raspberrypy | tr -d "\r" || true); RESUMED=$(adb shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | tail -n 1 || true); if [ -n "$PROCESS" ] && printf "%s" "$RESUMED" | grep -q "ir.latifipor.raspberrypy"; then break; fi; sleep 2; done; echo "process=$PROCESS"; echo "resumed=$RESUMED"; adb logcat -d -v threadtime | grep -E -i "FATAL EXCEPTION|AndroidRuntime|PyGoStartup|Chaquopy|UnsatisfiedLinkError|Fatal signal|Process: ir.latifipor.raspberrypy" | tail -n 300 || true; test -n "$PROCESS" || { echo "PyGo process exited after launch"; exit 1; }; printf "%s" "$RESUMED" | grep -q "ir.latifipor.raspberrypy" || { echo "PyGo is not foreground"; exit 1; }; if adb logcat -d -v threadtime | grep -E -i "FATAL EXCEPTION|Fatal signal.*ir.latifipor.raspberrypy|Process: ir.latifipor.raspberrypy"; then echo "PyGo startup crash detected"; exit 1; fi; adb exec-out screencap -p > "${{ runner.temp }}/pygo-startup.png"; test -s "${{ runner.temp }}/pygo-startup.png"'
 
+
+      - name: Persist PyGo signing identity for future updates
+        if: success() && steps.restore_signing_key.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: pygo-debug-signing-keystore-v1
 
       - name: Publish direct public APK release
         if: success() && steps.verify_apk.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
-          APK_PATH: ${{ runner.temp }}/PyGo/app/build/outputs/apk/debug/app-debug.apk
+          APK_PATH: ${{ runner.temp }}/PyGo-3.8.2.apk
         shell: bash
         run: |
           set -euo pipefail
-          RELEASE_TAG="pygo-v3.8.1"
+          RELEASE_TAG="pygo-v3.8.2"
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Replacing old PyGo 3.8.1 assets only after emulator installation and launch pass"
+            echo "Replacing old PyGo 3.8.2 assets only after emulator installation and launch pass"
             gh release delete-asset "$RELEASE_TAG" app-debug.apk --yes --repo "$GITHUB_REPOSITORY" || true
-            gh release upload "$RELEASE_TAG" "$APK_PATH#PyGo-3.8.1.apk" --clobber --repo "$GITHUB_REPOSITORY"
-            sha256sum "$APK_PATH" > "$RUNNER_TEMP/PyGo-3.8.1.apk.sha256"
-            gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/PyGo-3.8.1.apk.sha256" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$RELEASE_TAG" "$APK_PATH" --clobber --repo "$GITHUB_REPOSITORY"
+            sha256sum "$APK_PATH" > "$RUNNER_TEMP/PyGo-3.8.2.apk.sha256"
+            gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/PyGo-3.8.2.apk.sha256" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            echo "Creating PyGo 3.8.1 Material 3 release"
-            sha256sum "$APK_PATH" > "$RUNNER_TEMP/PyGo-3.8.1.apk.sha256"
-            gh release create "$RELEASE_TAG" "$APK_PATH#PyGo-3.8.1.apk" "$RUNNER_TEMP/PyGo-3.8.1.apk.sha256" \
+            echo "Creating PyGo 3.8.2 Material 3 release"
+            sha256sum "$APK_PATH" > "$RUNNER_TEMP/PyGo-3.8.2.apk.sha256"
+            gh release create "$RELEASE_TAG" "$APK_PATH" "$RUNNER_TEMP/PyGo-3.8.2.apk.sha256" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "PyGo 3.8.1 — Material 3 Complete" \
-              --notes "PyGo 3.8.1 — Debian ARM64/ARMv7 Linux userspace, interactive Bash/Python, and a PyPI-first pip installer with sequential Runflare, Chabokan, and Liara mirror fallback. Explicit pip index options are respected. Includes local CPython 3.11 via Chaquopy, code editor, local execution, terminal and REPL, package manager, workspace and user-selected storage folders, Vazirmatn typography, selectable themes, and foreground script execution. APK is published only after Android emulator installation and startup pass. SHA-256 checksum is included."
+              --title "PyGo 3.8.2 — Material 3 Complete" \
+              --notes "PyGo 3.8.2 — Debian ARM64/ARMv7 Linux userspace, interactive Bash/Python, and a PyPI-first pip installer with sequential Runflare, Chabokan, and Liara mirror fallback. Explicit pip index options are respected. Includes local CPython 3.11 via Chaquopy, code editor, local execution, terminal and REPL, package manager, workspace and user-selected storage folders, Vazirmatn typography, selectable themes, and foreground script execution. APK is published only after Android emulator installation and startup pass. SHA-256 checksum is included."
           fi
 
   rubpy_arm64_smoke:
