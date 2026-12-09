@@ -292,7 +292,7 @@ jobs:
           signing_block = (
               '    signingConfigs {\n'
               '        create("pygoStable") {\n'
-              '            storeFile = java.io.File(System.getenv("PYGO_SIGNING_KEYSTORE") ?: throw org.gradle.api.GradleException("PYGO_SIGNING_KEYSTORE is not set"))\n'
+              '            storeFile = File(System.getenv("PYGO_SIGNING_KEYSTORE") ?: throw org.gradle.api.GradleException("PYGO_SIGNING_KEYSTORE is not set"))\n'
               '            storePassword = "android"\n'
               '            keyAlias = "androiddebugkey"\n'
               '            keyPassword = "android"\n'
