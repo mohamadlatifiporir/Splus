@@ -244,45 +244,60 @@ internal object PyGoLinuxRuntime {
                 check(canRead() && canWrite() && canExecute()) { "پوشه موقت PRoot دسترسی کامل ندارد: " + absolutePath }
             }
 
-            val envBinary = resolveInstalledPath(root, "usr/bin/env")
             val bashBinary = resolveInstalledPath(root, "bin/bash")
-            check(envBinary.isFile) { "فایل /usr/bin/env در Debian وجود ندارد." }
             check(bashBinary.isFile) { "فایل /bin/bash در Debian وجود ندارد." }
-            Os.chmod(envBinary.absolutePath, 0x1ED)
             Os.chmod(bashBinary.absolutePath, 0x1ED)
-            check(envBinary.canExecute() && bashBinary.canExecute()) { "مجوز اجرایی env یا bash پس از استخراج برقرار نیست." }
+            check(bashBinary.canExecute()) { "مجوز اجرایی Bash پس از استخراج برقرار نیست." }
 
-            val envInterpreter = ensureExecutableElf(root, config, envBinary, "/usr/bin/env")
             val bashInterpreter = ensureExecutableElf(root, config, bashBinary, "/bin/bash")
-            log("ELF /usr/bin/env → " + envInterpreter)
             log("ELF /bin/bash → " + bashInterpreter)
 
             val rootTmp = resolveInstalledPath(root, "tmp")
             if (!rootTmp.exists() && !rootTmp.mkdirs()) throw IOException("ساخت /tmp داخل Debian ناموفق بود.")
             try { Os.chmod(rootTmp.absolutePath, 0x3FF) } catch (_: Throwable) {}
 
-            val probeArgs = listOf(
-                proot.absolutePath, "--link2symlink", "-0", "-r", root.absolutePath,
-                "-b", "/dev", "-b", "/proc", "-b", "/sys",
-                "-b", prootTmp.absolutePath + ":/tmp", "-w", "/root",
-                "/usr/bin/env", "-i", "HOME=/root",
-                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                "TMPDIR=/tmp", "/bin/bash", "-c",
-                "test -x /usr/bin/env && test -x /bin/bash && printf PYGO_PROOT_OK"
-            )
-            val probe = ProcessBuilder(probeArgs).redirectErrorStream(true).apply {
-                environment().remove("LD_PRELOAD")
-                environment().remove("LD_AUDIT")
-                environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
-                environment()["TMPDIR"] = prootTmp.absolutePath
-                environment()["PROOT_NO_SECCOMP"] = "1"
-            }.start()
-            val probeOutput = probe.inputStream.bufferedReader().use { it.readText() }
-            val probeExit = probe.waitFor()
-            check(probeExit == 0 && probeOutput.contains("PYGO_PROOT_OK")) {
-                "آزمون اجرای واقعی Debian ناموفق شد (exit=" + probeExit + ").\n" + probeOutput
+            fun runProotProbe(arguments: List<String>, marker: String, description: String) {
+                fun execute(debug: Boolean): Pair<Int, String> {
+                    val command = if (debug) {
+                        listOf(proot.absolutePath, "--verbose=9") + arguments.drop(1)
+                    } else arguments
+                    val builder = ProcessBuilder(command).redirectErrorStream(true)
+                    builder.environment().remove("LD_PRELOAD")
+                    builder.environment().remove("LD_AUDIT")
+                    builder.environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
+                    builder.environment()["TMPDIR"] = prootTmp.absolutePath
+                    builder.environment()["PROOT_NO_SECCOMP"] = "1"
+                    val child = builder.start()
+                    val output = child.inputStream.bufferedReader().use { it.readText() }
+                    return Pair(child.waitFor(), output)
+                }
+
+                val first = execute(false)
+                if (first.first == 0 && first.second.contains(marker)) {
+                    log(description + " موفق شد.")
+                    return
+                }
+                val diagnostic = execute(true)
+                throw IOException(
+                    description + " ناموفق شد (exit=" + first.first + ").\n" +
+                        "خروجی PRoot:\n" + diagnostic.second.takeLast(12000)
+                )
             }
-            log("آزمون واقعی PRoot، env، bash و ELF loader موفق بود.")
+
+            val baseProbeArgs = listOf(
+                proot.absolutePath, "--link2symlink", "-0", "-r", root.absolutePath,
+                "-w", "/root", "/bin/bash", "--noprofile", "--norc", "-c",
+                "unset PROOT_TMP_DIR; export HOME=/root TMPDIR=/tmp PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; printf PYGO_PROOT_BASE_OK"
+            )
+            runProotProbe(baseProbeArgs, "PYGO_PROOT_BASE_OK", "آزمون پایه اجرای مستقیم Bash در PRoot")
+
+            val mountProbeArgs = listOf(
+                proot.absolutePath, "--link2symlink", "-0", "-r", root.absolutePath,
+                "-b", "/dev", "-b", "/proc", "-b", prootTmp.absolutePath + ":/tmp",
+                "-w", "/root", "/bin/bash", "--noprofile", "--norc", "-c",
+                "unset PROOT_TMP_DIR; export HOME=/root TMPDIR=/tmp PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; printf PYGO_PROOT_MOUNT_OK"
+            )
+            runProotProbe(mountProbeArgs, "PYGO_PROOT_MOUNT_OK", "آزمون اجرای Bash با اتصال /dev و /proc")
 
             val sharedStorage = File(dir, "shared-storage")
             val storageMount = resolveInstalledPath(root, "mnt/storage")
@@ -290,7 +305,7 @@ internal object PyGoLinuxRuntime {
 
             val args = mutableListOf(
                 proot.absolutePath, "--link2symlink", "-0", "-r", root.absolutePath,
-                "-b", "/dev", "-b", "/proc", "-b", "/sys",
+                "-b", "/dev", "-b", "/proc",
                 "-b", prootTmp.absolutePath + ":/tmp",
                 "-b", context.filesDir.absolutePath + ":/mnt/pygo"
             )
@@ -299,22 +314,16 @@ internal object PyGoLinuxRuntime {
                 log("پوشهٔ انتخاب‌شده در Debian با مسیر /mnt/storage متصل شد.")
             }
             args.addAll(listOf(
-                "-w", "/root", "/usr/bin/env", "-i",
-                "HOME=/root", "TERM=xterm-256color", "LANG=C.UTF-8",
-                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                "TMPDIR=/tmp", "PROOT_TMP_DIR=/tmp",
-                "PIP_INDEX_URL=" + PYPI_INDEX,
-                "PIP_PROGRESS_BAR=on", "PIP_DEFAULT_TIMEOUT=20", "PIP_RETRIES=1", "PIP_NO_INPUT=1",
-                "/bin/bash", "--noprofile", "--norc"
+                "-w", "/root", "/bin/bash", "--noprofile", "--norc"
             ))
 
-            val terminal = ProcessBuilder(args).redirectErrorStream(true).apply {
-                environment().remove("LD_PRELOAD")
-                environment().remove("LD_AUDIT")
-                environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
-                environment()["TMPDIR"] = prootTmp.absolutePath
-                environment()["PROOT_NO_SECCOMP"] = "1"
-            }.start()
+            val terminalBuilder = ProcessBuilder(args).redirectErrorStream(true)
+            terminalBuilder.environment().remove("LD_PRELOAD")
+            terminalBuilder.environment().remove("LD_AUDIT")
+            terminalBuilder.environment()["PROOT_TMP_DIR"] = prootTmp.absolutePath
+            terminalBuilder.environment()["TMPDIR"] = prootTmp.absolutePath
+            terminalBuilder.environment()["PROOT_NO_SECCOMP"] = "1"
+            val terminal = terminalBuilder.start()
             process = terminal
             writer = terminal.outputStream.bufferedWriter()
 
@@ -340,7 +349,9 @@ internal object PyGoLinuxRuntime {
 
             log("Debian " + config.abi + " اجرا شد؛ در حال آماده‌سازی Python و ابزارهای توسعه…")
             send(
-                "export HOME=/root; export PIP_INDEX_URL='" + PYPI_INDEX + "'; unset PIP_EXTRA_INDEX_URL; " +
+                "unset PROOT_TMP_DIR; export HOME=/root TMPDIR=/tmp TERM=xterm-256color LANG=C.UTF-8; " +
+                    "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; " +
+                    "export PIP_INDEX_URL='" + PYPI_INDEX + "'; unset PIP_EXTRA_INDEX_URL; " +
                     "export PIP_DEFAULT_TIMEOUT=20 PIP_RETRIES=1 PIP_PROGRESS_BAR=on PIP_NO_INPUT=1; " +
                     "if [ ! -f /root/.pygo-setup-complete ]; then " +
                     "(apt-get update && apt-get install -y --no-install-recommends " +
